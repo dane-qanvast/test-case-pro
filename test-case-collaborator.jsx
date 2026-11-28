@@ -303,7 +303,7 @@ function PathChipText({ text: e }) {
           // Desktop portals also show the page in the phone-sized preview panel (the new tab still opens).
           window.dispatchEvent(new CustomEvent("uat-preview", { detail: { url: r } }));
         }}
-        title={`Open in new tab and the preview panel: ${r}`}
+        title={`Open in new tab: ${r}`}
         className="inline-flex items-center gap-1 font-mono text-[12px] border rounded-sm px-1 py-[1px] cursor-pointer transition-colors align-baseline break-all no-underline bg-chip-400/10 text-chip-300 border-chip-400/40 hover:bg-chip-400/20 hover:border-chip-400 hover:text-chip-200"
       >
         <span className="hover:underline underline-offset-2 decoration-chip-400/60">{e}</span>
@@ -6101,7 +6101,7 @@ function PreviewPanel({ url, onClose, onNavigate }) {
     </aside>
   );
 }
-function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = "tester", testCases = [], onOpenPing = () => {}, overviewUrl = undefined, lowered = false, phone = false, openRequest = null, onRequestHandled = () => {}, onAttention = () => {} }) {
+function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = "tester", testCases = [], onOpenPing = () => {}, overviewUrl = undefined, lowered = false, phone = false, openRequest = null, onRequestHandled = () => {}, onAttention = () => {}, onOptions = null }) {
   let isDevBar = role === "developer";
   // ---- Pings for me (bell) ----
   let [pings, setPings] = useState([]);
@@ -6287,6 +6287,16 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
   }, [pingsOpen]);
   let hasFiles = !isDevBar && d && a.length > 0;
   let filesOpen = hasFiles && i;
+  let [optionsActive, setOptionsActive] = useState(false);
+  useEffect(() => {
+    let h = (ev) => setOptionsActive(!!ev.detail);
+    window.addEventListener("uat-options-state", h);
+    return () => window.removeEventListener("uat-options-state", h);
+  }, []);
+  // Only one side panel at a time: opening Pings / Read me / Sample files / About closes Options.
+  useEffect(() => {
+    if (pingsOpen || readmeOpen || i || aboutOpen) window.dispatchEvent(new Event("uat-close-options"));
+  }, [pingsOpen, readmeOpen, i, aboutOpen]);
   // First visit: a speech bubble pointing at Read me / Sample files. Goes away with "Got it", or once
   // the tester opens either one. Remembered per session and person.
   let coachKey = `uat-pro-coach-${e}-${n}`;
@@ -6674,6 +6684,7 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
         ref={barRef}
         className={`${phone ? "max-sm:hidden " : ""}fixed z-30 sm:z-[45] bottom-14 right-4 flex flex-col items-end gap-2 transition-all duration-300 ease-out sm:top-0 sm:bottom-0 sm:right-0 sm:w-11 sm:items-center sm:justify-end sm:pt-1.5 sm:pb-1.5 sm:gap-1 sm:border-l sm:border-gray-800 sm:bg-gray-900 ${filesOpen || sidePanelOpen ? "max-sm:translate-y-6 max-sm:opacity-0 max-sm:pointer-events-none" : lowered ? "max-sm:translate-y-[46px]" : ""}`}
       >
+        <div className="flex flex-col items-center gap-1 sm:mb-auto">
         <button
           onClick={() => {
             u(false);
@@ -6683,7 +6694,7 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
           }}
           aria-pressed={pingsOpen}
           aria-label={unread ? `Pings, ${unread} unread` : "Pings"}
-          className={`group relative inline-flex items-center justify-center w-8 h-8 rounded-sm transition-colors sm:mb-auto ${!pingsOpen && unread > 0 ? "uat-ping-flash" : ""} ${pingsOpen ? "bg-gray-700 text-gray-100" : unread > 0 ? "bg-gray-800 text-gray-100" : "text-gray-400 hover:bg-gray-800 hover:text-gray-100"}`}
+          className={`group relative inline-flex items-center justify-center w-8 h-8 rounded-sm transition-colors ${!pingsOpen && unread > 0 ? "uat-ping-flash" : ""} ${pingsOpen ? "bg-gray-700 text-gray-100" : unread > 0 ? "bg-gray-800 text-gray-100" : "text-gray-400 hover:bg-gray-800 hover:text-gray-100"}`}
         >
           <style>{`
             @keyframes uat-bell-ring { 0%,100% { transform: rotate(0) } 10% { transform: rotate(16deg) } 20% { transform: rotate(-14deg) } 30% { transform: rotate(11deg) } 40% { transform: rotate(-8deg) } 50% { transform: rotate(5deg) } 60% { transform: rotate(-2deg) } 70% { transform: rotate(0) } }
@@ -6702,6 +6713,24 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
           <RailLabel>Pings{unread > 0 ? ` · ${unread} unread` : ""}</RailLabel>
           {unread > 0 && <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-gray-900" />}
         </button>
+        {onOptions && (
+          <button
+            onClick={() => {
+              u(false);
+              setPingsOpen(false);
+              setReadmeOpen(false);
+              setAboutOpen(false);
+              onOptions();
+            }}
+            aria-label="Options"
+            aria-pressed={optionsActive}
+            className={`group relative inline-flex items-center justify-center w-8 h-8 rounded-sm transition-colors ${optionsActive ? "bg-gray-700 text-gray-100" : "text-gray-400 hover:bg-gray-800 hover:text-gray-100"}`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <RailLabel>Options</RailLabel>
+          </button>
+        )}
+        </div>
         <div className="relative flex flex-col items-center gap-1">
         {showCoach && !phone && coachBubble("left")}
         {readme && (
@@ -7919,6 +7948,7 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
                   their overrides take precedence.
                 </div>
               </div>
+        <PreviewSetting session={e} />
       </AdminCard>
           {x && (
             <div className="px-3 py-2 bg-red-950/40 border border-red-800 rounded-sm text-xs text-red-200">
@@ -7952,6 +7982,60 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
           />
         </div>
       )}
+    </div>
+  );
+}
+// Admin → Settings: turn the mobile preview panel on or off for this session. Saves straight away.
+var PREVIEW_SETUP_SQL = "alter table sessions add column if not exists preview_enabled boolean default false;";
+function PreviewSetting({ session }) {
+  let [on, setOn] = useState(session.preview_enabled === true);
+  let [busy, setBusy] = useState(false);
+  let [err, setErr] = useState("");
+  let save = async (v) => {
+    setBusy(true);
+    setErr("");
+    let { error } = await supabase.from("sessions").update({ preview_enabled: v }).eq("id", session.id);
+    setBusy(false);
+    if (error) {
+      setErr(/preview_enabled/.test(error.message || "") ? `This needs a one-time Supabase setup. In the SQL Editor run: ${PREVIEW_SETUP_SQL}` : error.message || "Couldn’t save");
+      return;
+    }
+    session.preview_enabled = v;
+    setOn(v);
+  };
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="text-sm text-gray-100">Mobile preview panel</div>
+          <div className="text-[11px] text-gray-500 leading-relaxed">
+            Clicking a path chip also shows that page at phone size beside the test, on desktop. The page still opens in a new tab. Saves straight away.
+          </div>
+        </div>
+        <CodeSwitch on={on} onChange={(v) => !busy && save(v)} label="Mobile preview panel" />
+      </div>
+      {err && <div className="mt-1.5 text-xs text-red-300 break-words">{err}</div>}
+      <details className="group mt-2 border border-gray-800 rounded-sm">
+        <summary className="flex items-center gap-2 px-3 py-2 cursor-pointer select-none text-xs text-gray-300 hover:bg-gray-800/40">
+          <ChevronRight className="w-3.5 h-3.5 text-gray-500 transition-transform group-open:rotate-90" />
+          Pages that need a login? What the site’s developers need to change
+        </summary>
+        <div className="px-3 pb-3 pt-1 space-y-2 text-xs text-gray-400 leading-relaxed">
+          <p>
+            Browsers block a site’s login when that site is shown inside another one, so testers can get stuck at the sign-in page in the panel. The site under test can allow it:
+          </p>
+          <p>
+            <span className="text-gray-200 font-medium">The change (test site only):</span> set its login (session) cookie to{" "}
+            <code className="px-1 py-px rounded-sm bg-gray-950 border border-gray-800 font-mono text-[11px] text-gray-200">SameSite=None; Secure; Partitioned</code>.
+          </p>
+          <p>
+            <span className="text-gray-200 font-medium">What it does:</span> lets the login work inside the panel. <span className="font-mono">Partitioned</span> keeps that login separate for each site that embeds it, so it doesn’t affect the normal site.
+          </p>
+          <p>
+            <span className="text-gray-200 font-medium">Limits:</span> testers sign in once inside the panel, separately from their usual tab. Safari may still block it, so use Chrome.
+          </p>
+        </div>
+      </details>
     </div>
   );
 }
@@ -9830,15 +9914,16 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
   let [optionsSignal, setOptionsSignal] = useState(0);
   // Desktop: path chip clicks also open the page in the preview panel (in place of the test list).
   let [previewUrl, setPreviewUrl] = useState(null);
+  let previewOn = e.preview_enabled === true;
   useEffect(() => {
-    if (isNarrow) {
+    if (isNarrow || !previewOn) {
       setPreviewUrl(null);
       return;
     }
     let h = (ev) => ev.detail?.url && setPreviewUrl(ev.detail.url);
     window.addEventListener("uat-preview", h);
     return () => window.removeEventListener("uat-preview", h);
-  }, [isNarrow]);
+  }, [isNarrow, previewOn]);
   let [attn, setAttn] = useState({ unread: 0, readme: false, files: false, hasReadme: false, hasFiles: false });
   usePortalTabTitle(e, "Tester");
   useOpenLinkedTest(r, testerTabNames(e.testers, allF), g, setViewTab);
@@ -10516,6 +10601,7 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
           openRequest={phoneRequest}
           onRequestHandled={() => setPhoneRequest(null)}
           onAttention={setAttn}
+          onOptions={() => setOptionsSignal((x) => x + 1)}
           sessionName={e.name}
           myName={t}
           role="tester"
@@ -10895,14 +10981,6 @@ function SidebarFooter({ name, role, onSettings, grouped, onToggleGrouped, onCol
           {grouped ? <LayoutList className="w-4 h-4" /> : <List className="w-4 h-4" />}
         </button>
       )}
-      <button
-        onClick={onSettings}
-        className="w-7 h-7 flex items-center justify-center rounded-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100"
-        title="Options"
-        aria-label="Options"
-      >
-        <SlidersHorizontal className="w-4 h-4" />
-      </button>
     </div>
   );
 }
@@ -10964,8 +11042,11 @@ function TesterSidebar({
   let [E, D] = useState(false);
   // Phone: the More sheet's Options tile opens this panel's Options dialog.
   useEffect(() => {
-    if (optionsSignal) D(true);
+    if (optionsSignal) D((v) => !v);
   }, [optionsSignal]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("uat-options-state", { detail: !!E }));
+  }, [E]);
   let mobile = useIsMobile(MOBILE_BREAKPOINT);
   let [sideW, setSideW] = useSidebarWidth();
   let priorityOptions = sortPriorities(Array.from(new Set(l.map((O) => O.priority).filter(Boolean))));
@@ -12435,15 +12516,16 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
   let [optionsSignal, setOptionsSignal] = useState(0);
   // Desktop: path chip clicks also open the page in the preview panel (in place of the test list).
   let [previewUrl, setPreviewUrl] = useState(null);
+  let previewOn = e.preview_enabled === true;
   useEffect(() => {
-    if (isNarrow) {
+    if (isNarrow || !previewOn) {
       setPreviewUrl(null);
       return;
     }
     let h = (ev) => ev.detail?.url && setPreviewUrl(ev.detail.url);
     window.addEventListener("uat-preview", h);
     return () => window.removeEventListener("uat-preview", h);
-  }, [isNarrow]);
+  }, [isNarrow, previewOn]);
   let [attn, setAttn] = useState({ unread: 0, readme: false, files: false, hasReadme: false, hasFiles: false });
   usePortalTabTitle(e, "Dev");
   useOpenLinkedTest(r, testerTabNames(e.testers, allF), g, setDevTab);
@@ -12986,6 +13068,7 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
           openRequest={phoneRequest}
           onRequestHandled={() => setPhoneRequest(null)}
           onAttention={setAttn}
+          onOptions={() => setOptionsSignal((x) => x + 1)}
           sessionName={e.name}
           myName={t}
           role="developer"
@@ -13603,8 +13686,11 @@ function DevSidebar({
   let [se, E] = useState(false);
   // Phone: the More sheet's Options tile opens this panel's Options dialog.
   useEffect(() => {
-    if (optionsSignal) E(true);
+    if (optionsSignal) E((v) => !v);
   }, [optionsSignal]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("uat-options-state", { detail: !!se }));
+  }, [se]);
   let [exportOpen, setExportOpen] = useState(false);
   let sevOf = (D) => getSeverity(i[D.id]?.bug_severity)?.value || "";
   // Counts (tabs, filter menus) follow the Focus filter when one is active.
@@ -14247,10 +14333,13 @@ function ImportedDataSection({ testCases, parsed = false, heading = "What this s
   return (
     <div>
       {heading && <div className="text-[11px] text-gray-400 font-semibold mb-2">{heading}</div>}
+      {/* The About panel shows the grouped lists straight away, so the summary line would just repeat them. */}
+      {!defaultOpen && (
       <div className="text-sm text-gray-200">
-        {rows.length - none.length} of {rows.length} shown
-        {none.length > 0 && <span className="text-gray-400"> · {none.length} missing because the sheet didn’t include them</span>}
-      </div>
+          {rows.length - none.length} of {rows.length} shown
+          {none.length > 0 && !defaultOpen && <span className="text-gray-400"> · {none.length} missing because the sheet didn’t include them</span>}
+        </div>
+      )}
       {/* With the list always shown (About panel), the "Missing: …" line and the toggle would just repeat it. */}
       {!defaultOpen && none.length > 0 && (
         <div className="text-xs text-gray-400 mt-0.5">Missing: {none.map((r2) => r2.label).join(", ")}</div>
@@ -14262,28 +14351,43 @@ function ImportedDataSection({ testCases, parsed = false, heading = "What this s
         </button>
       )}
       {open && (
-        <div className={`${defaultOpen ? "mt-3" : "mt-2"} border border-gray-800 rounded-sm divide-y divide-gray-800`}>
-          {rows.map((r2) => {
-            let all = r2.count === n && n > 0;
-            let zero = r2.count === 0;
-            return (
-              <div key={r2.key} className="flex items-center gap-2.5 px-3 py-2 text-sm">
-                <span className={`flex-shrink-0 ${zero ? "text-gray-600" : "text-green-400"}`}>
-                  {zero ? <CircleX className="w-4 h-4" /> : <CircleCheck className="w-4 h-4" />}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className={zero ? "text-gray-400" : "text-gray-100"}>{r2.label}</div>
-                  <div className="text-xs text-gray-500">
-                    {zero ? `Missing: the sheet didn’t include a ${r2.col} column.` : r2.desc}
-                  </div>
-                </div>
-                <span className={`text-xs whitespace-nowrap ${zero ? "text-gray-500" : "text-gray-400"}`}>
-                  {zero ? "Missing" : all ? "Shown" : `Shown on ${r2.count} of ${n}`}
-                </span>
+        // Grouped: what's shown (with what it's for) and what's missing (just the names, explained once).
+        <div className={`${defaultOpen ? "mt-3" : "mt-2"} space-y-4`}>
+          {rows.some((r2) => r2.count > 0) && (
+            <div>
+              <div className="text-xs font-medium text-gray-400 mb-1.5">Shown · {rows.filter((r2) => r2.count > 0).length}</div>
+              <div className="border border-gray-800 rounded-sm divide-y divide-gray-800">
+                {rows
+                  .filter((r2) => r2.count > 0)
+                  .map((r2) => (
+                    <div key={r2.key} className="flex items-center gap-2.5 px-3 py-2 text-sm">
+                      <CircleCheck className="w-4 h-4 flex-shrink-0 text-green-400" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-gray-100">{r2.label}</div>
+                        <div className="text-xs text-gray-500">{r2.desc}</div>
+                      </div>
+                      {r2.count < n && <span className="text-xs text-gray-500 whitespace-nowrap">{r2.count} of {n} tests</span>}
+                    </div>
+                  ))}
               </div>
-            );
-          })}
-          <div className="px-3 py-2 text-[11px] text-gray-500">{fixHint}</div>
+            </div>
+          )}
+          {none.length > 0 && (
+            <div>
+              <div className="text-xs font-medium text-gray-400 mb-0.5">Missing · {none.length}</div>
+              <div className="text-xs text-gray-500 mb-1.5">The sheet didn’t include these columns, so they don’t appear in this session.</div>
+              <div className="border border-gray-800 rounded-sm divide-y divide-gray-800">
+                {none.map((r2) => (
+                  <div key={r2.key} className="flex items-center gap-2.5 px-3 py-2 text-sm">
+                    <CircleX className="w-4 h-4 flex-shrink-0 text-gray-600" />
+                    <div className="flex-1 min-w-0 text-gray-400">{r2.label}</div>
+                    {r2.col.toLowerCase() !== r2.label.toLowerCase() && <span className="text-xs text-gray-600 whitespace-nowrap">“{r2.col}” column</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="text-[11px] text-gray-500">{fixHint}</div>
         </div>
       )}
     </div>
@@ -14347,19 +14451,45 @@ function SettingsModal({
     window.addEventListener("keydown", c);
     return () => window.removeEventListener("keydown", c);
   }, [d]);
+  // A side panel like Pings / Read me / About (a bottom sheet on phones). Clicking outside it closes it,
+  // except on the rail's Options button, which toggles it itself.
+  let panelRef = useRef(null);
+  useEffect(() => {
+    let down = (ev) => {
+      let tgt = ev.target;
+      if (panelRef.current?.contains(tgt)) return;
+      if (tgt.closest && (tgt.closest('[aria-label="Options"]') || tgt.closest(".modal-overlay"))) return;
+      d();
+    };
+    let t = setTimeout(() => document.addEventListener("pointerdown", down), 0);
+    let other = () => d();
+    window.addEventListener("uat-close-options", other);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("pointerdown", down);
+      window.removeEventListener("uat-close-options", other);
+    };
+  }, [d]);
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 modal-overlay" onClick={d}>
-      <div
-        className="bg-gray-900 border border-gray-700 rounded-sm w-full max-w-2xl shadow-2xl max-h-[calc(100vh-32px)] flex flex-col"
-        onClick={(c) => c.stopPropagation()}
+    <Fragment>
+      <div className="sm:hidden fixed inset-0 z-30 bg-black/40 slide-scrim" onClick={d} aria-hidden="true" />
+      <aside
+        ref={panelRef}
+        role="dialog"
+        aria-label="Options panel"
+        className="slide-panel fixed z-40 bottom-0 right-0 sm:top-0 sm:right-11 w-full sm:w-[28rem] max-sm:h-[88dvh] max-sm:rounded-t-[6px] max-sm:border-t flex flex-col bg-gray-900 sm:border-l border-gray-700 shadow-2xl"
       >
-        <div className="flex-shrink-0 flex items-center justify-between px-5 py-3 border-b border-gray-800">
-          <h3 className="text-sm font-bold text-gray-100">Options</h3>
-          <button onClick={d} className="p-1 text-gray-400 hover:text-gray-100" title="Close (Esc)">
+        <div className="flex-shrink-0 flex items-center gap-2.5 px-5 py-4 border-b border-gray-800">
+          <SlidersHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-semibold text-gray-100">Options</h3>
+            <div className="text-xs text-gray-500">Your appearance, links and account for this session.</div>
+          </div>
+          <button onClick={d} className="p-0.5 text-gray-500 hover:text-gray-200" title="Close (Esc)" aria-label="Close options">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-5 py-4 space-y-5 overflow-y-auto">
+        <div className="flex-1 px-5 py-4 space-y-5 overflow-y-auto">
           <ThemeSetting />
           <div className="border-t border-gray-800" />
           <div>
@@ -14444,8 +14574,8 @@ function SettingsModal({
             </Fragment>
           )}
         </div>
-      </div>
-    </div>
+      </aside>
+    </Fragment>
   );
 }
 // Search bar that takes over the sidebar's search/filter row while open.

@@ -326,6 +326,22 @@
     /* Full-height app screens: fit the VISIBLE area on phones. 100vh is taller than the screen in mobile
        Safari/Chrome (it ignores the address bar), which pushed the header and tester tabs off-screen. */
     .app-vh { height: 100vh; height: -webkit-fill-available; height: 100dvh; }
+    /* First-visit speech bubble: gentle pop-in */
+    @keyframes uat-coach-in { from { opacity: 0; } to { opacity: 1; } }
+    .uat-coach { animation: uat-coach-in .25s ease-out .4s both; }
+    @media (prefers-reduced-motion: reduce) { .uat-coach { animation: none; } }
+    /* Options side panel (mounted on open): slides in from the right, or up on phones; a copy slides out on close. */
+    @keyframes panel-in-right { from { transform: translateX(100%); } to { transform: none; } }
+    @keyframes panel-out-right { from { transform: none; } to { transform: translateX(100%); } }
+    @keyframes panel-in-up { from { transform: translateY(100%); } to { transform: none; } }
+    @keyframes panel-out-up { from { transform: none; } to { transform: translateY(100%); } }
+    .slide-panel { animation: panel-in-right .3s ease-out; }
+    .slide-panel.slide-panel-leaving { animation: panel-out-right .25s ease-in forwards; pointer-events: none; }
+    @media (max-width: 639px) {
+      .slide-panel { animation-name: panel-in-up; }
+      .slide-panel.slide-panel-leaving { animation-name: panel-out-up; }
+    }
+    @media (prefers-reduced-motion: reduce) { .slide-panel, .slide-panel.slide-panel-leaving { animation: none; } }
   </style>
 </head>
 <body>
@@ -372,12 +388,21 @@
         document.body.appendChild(c);
         setTimeout(function () { c.remove(); }, 200);
       };
+      var ghostPanel = function (el) {
+        var c = el.cloneNode(true);
+        c.classList.add('slide-panel-leaving');
+        c.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(c);
+        setTimeout(function () { c.remove(); }, 280);
+      };
       new MutationObserver(function (list) {
         list.forEach(function (m) {
           m.removedNodes.forEach(function (n) {
-            if (n.nodeType !== 1 || (n.classList && n.classList.contains('modal-leaving'))) return;
+            if (n.nodeType !== 1 || (n.classList && (n.classList.contains('modal-leaving') || n.classList.contains('slide-panel-leaving')))) return;
             if (n.classList && n.classList.contains('modal-overlay')) ghost(n);
             else if (n.querySelectorAll) n.querySelectorAll('.modal-overlay').forEach(ghost);
+            if (n.classList && n.classList.contains('slide-panel')) ghostPanel(n);
+            else if (n.querySelectorAll) n.querySelectorAll('.slide-panel').forEach(ghostPanel);
           });
         });
       }).observe(document.body, { childList: true, subtree: true });
