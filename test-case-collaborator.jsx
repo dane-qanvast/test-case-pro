@@ -681,7 +681,7 @@ function MentionTextarea({ value: e, onChange: t, onKeyDown: a, onBlur: r, showR
             </div>
           )}
           <div className="px-2.5 py-1 border-t border-gray-800 text-[10px] text-gray-500">
-            ↑↓ to choose · Enter to ping · Esc to close
+            ↑↓ to choose · Enter to ping · Esc to close
           </div>
         </div>
       )}
@@ -718,7 +718,7 @@ function MentionTextarea({ value: e, onChange: t, onKeyDown: a, onBlur: r, showR
             </div>
           )}
           <div className="px-2.5 py-1 border-t border-gray-800 text-[10px] text-gray-500">
-            ↑↓ to choose · Enter to insert · Esc to close
+            ↑↓ to choose · Enter to insert · Esc to close
           </div>
         </div>
       )}
@@ -1000,7 +1000,7 @@ var sheetRowsToReadme = (e) => {
         t.push(l);
       }
     } else {
-      t.push(`${o[0].replace(/\n+/g, " ")} :: ${o.slice(1).join(" · ").replace(/\n+/g, " ")}`);
+      t.push(`${o[0].replace(/\n+/g, " ")} :: ${o.slice(1).join(" · ").replace(/\n+/g, " ")}`);
     }
     a = false;
   });
@@ -1049,7 +1049,7 @@ var setTabTitleCount = (n) => {
 function usePortalTabTitle(session, roleLabel) {
   let sn = sessionShortName(session);
   useEffect(() => {
-    setTabTitleBase(`${sn} · ${roleLabel} – ${APP_NAME}`);
+    setTabTitleBase(`${sn} · ${roleLabel} – ${APP_NAME}`);
     return () => setTabTitleBase(APP_NAME);
   }, [sn, roleLabel]);
 }
@@ -3084,7 +3084,7 @@ function LightApp() {
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="text-xs text-gray-400">
-                            {Kg} done{_c > 0 ? <span className="text-red-400"> · {_c} blocked</span> : null} ·{" "}
+                            {Kg} done{_c > 0 ? <span className="text-red-400"> · {_c} blocked</span> : null} ·{" "}
                             {Ht.length} total
                           </div>
                           <button
@@ -3615,17 +3615,17 @@ function LightApp() {
                         {[
                           {
                             value: "P0",
-                            label: "P0 · Critical",
+                            label: "P0 · Critical",
                             color: "bg-red-700 text-white border-red-600",
                           },
                           {
                             value: "P1",
-                            label: "P1 · Major",
+                            label: "P1 · Major",
                             color: "bg-orange-700 text-white border-orange-600",
                           },
                           {
                             value: "P2",
-                            label: "P2 · Minor",
+                            label: "P2 · Minor",
                             color: "bg-yellow-700 text-white border-yellow-600",
                           },
                         ].map((L) => {
@@ -4269,8 +4269,8 @@ function FocusModeModal({ open: e, onClose: t, testCases: a, currentFocusedIds: 
                   <div className="flex-1 min-w-0">
                     <div className="text-[11px] text-gray-500">
                       <span className="font-mono text-gray-400">{D.ID}</span>
-                      <span> · {D.Module || "—"}</span>
-                      {D.Feature && String(D.Feature).trim() !== "—" && <span> · {D.Feature}</span>}
+                      <span> · {D.Module || "—"}</span>
+                      {D.Feature && String(D.Feature).trim() !== "—" && <span> · {D.Feature}</span>}
                     </div>
                     <div className="text-sm text-gray-200 truncate">{D.Title || "Untitled"}</div>
                   </div>
@@ -4323,9 +4323,9 @@ function FocusModeModal({ open: e, onClose: t, testCases: a, currentFocusedIds: 
                           <div className="flex-1 min-w-0">
                             <div className="text-[11px] text-gray-500">
                               <span className="font-mono text-gray-400">{ie.ID}</span>
-                              <span> · {ie.Module || "—"}</span>
+                              <span> · {ie.Module || "—"}</span>
                               {ie.Feature && String(ie.Feature).trim() !== "—" && (
-                                <span> · {ie.Feature}</span>
+                                <span> · {ie.Feature}</span>
                               )}
                             </div>
                             <div className="text-sm text-gray-200 truncate">{ie.Title || "Untitled"}</div>
@@ -4497,7 +4497,7 @@ function ManagerView({ sessionId, accessKey }) {
     return () => clearInterval(iv);
   }, [sessionId, accessKey]);
   useEffect(() => {
-    if (state.session) document.title = `${state.session.name} · Test Overview – UAT Collaborator`;
+    if (state.session) document.title = `${state.session.name} · Test Overview – UAT Collaborator`;
   }, [state.session]);
   if (state.loading) return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-sm text-gray-400">Loading…</div>;
   if (state.error === "invalid")
@@ -4562,7 +4562,7 @@ function ManagerView({ sessionId, accessKey }) {
       <header className="flex-shrink-0 bg-gray-900 border-b border-gray-800">
         <div className="px-4 sm:px-6 py-3 flex items-center gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
-            <div className="text-xs text-gray-500">Test Overview · read-only</div>
+            <div className="text-xs text-gray-500">Test Overview · read-only</div>
             <h1 className="text-lg font-semibold text-gray-100 truncate">{session.name}</h1>
           </div>
           <span className="text-xs text-gray-500" title="Refreshes every minute">
@@ -4669,7 +4669,7 @@ function ManagerView({ sessionId, accessKey }) {
                               {t.title || "Untitled"}
                             </a>
                             {(t.feature && t.feature !== "—") || t.focus ? (
-                              <div className="text-[11px] text-gray-500 mt-0.5">{[t.feature !== "—" && t.feature, t.focus].filter(Boolean).join(" · ")}</div>
+                              <div className="text-[11px] text-gray-500 mt-0.5">{[t.feature !== "—" && t.feature, t.focus].filter(Boolean).join(" · ")}</div>
                             ) : null}
                           </div>
                         </div>
@@ -5363,7 +5363,7 @@ function SessionListItem({ session: e, progress: t, selected, onSelect }) {
           </div>
           <div className="mt-1 text-[11px] text-gray-500">
             <span className="text-gray-300">{u.tested}</span>/{u.total} tested
-            {u.failed > 0 && <span className="text-red-400"> · {u.failed} failed</span>}
+            {u.failed > 0 && <span className="text-red-400"> · {u.failed} failed</span>}
           </div>
         </div>
       )}
@@ -5879,7 +5879,7 @@ function PhoneTopBar({ testId, pos, total, viewing, onList, onJump, onPrev, onNe
       <div className="flex-1 min-w-0 px-1">
         <button onClick={onJump} className="flex items-center gap-1 max-w-full h-5 text-left text-xs font-mono text-gray-400" aria-label="Find a test">
           <span className="truncate">
-            {testId || "—"} · {pos} of {total}
+            {testId || "—"} · {pos} of {total}
           </span>
           <Search className="w-3.5 h-3.5 flex-shrink-0" />
         </button>
@@ -6100,6 +6100,30 @@ function PreviewPanel({ url, onClose, onNavigate }) {
         Blank or “refused to connect”? The site may not allow previews, or may need you to sign in here. Use the tab that just opened instead.
       </div>
     </aside>
+  );
+}
+// Sample files: a small thumbnail for each file. Images show the picture itself; other files show their type.
+var IMG_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+function FileThumb({ file }) {
+  let [broken, setBroken] = useState(false);
+  let name = String(file?.name || file?.path || "");
+  let isImg = (String(file?.type || "").startsWith("image/") || IMG_EXT.test(name)) && file?.url && !broken;
+  let ext = (name.match(/\.([a-z0-9]{1,5})$/i) || [])[1] || "file";
+  if (isImg)
+    return (
+      <img
+        src={file.url}
+        alt=""
+        loading="lazy"
+        onError={() => setBroken(true)}
+        className="w-11 h-11 flex-shrink-0 rounded-sm object-cover bg-gray-950 border border-gray-700"
+      />
+    );
+  return (
+    <span className="w-11 h-11 flex-shrink-0 rounded-sm bg-gray-950 border border-gray-700 flex flex-col items-center justify-center gap-0.5 text-gray-400">
+      <FileText className="w-4 h-4" />
+      <span className="text-[9px] font-mono font-semibold uppercase leading-none text-gray-300">{ext.slice(0, 4)}</span>
+    </span>
   );
 }
 function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = "tester", testCases = [], onOpenPing = () => {}, overviewUrl = undefined, lowered = false, phone = false, openRequest = null, onRequestHandled = () => {}, onAttention = () => {}, onOptions = null }) {
@@ -6436,7 +6460,7 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
                   {testCases.length} test{testCases.length === 1 ? "" : "s"}
                   {(() => {
                     let mods = new Set(testCases.map((x) => String(x.module || "").trim()).filter(Boolean)).size;
-                    return mods > 1 ? ` · ${mods} modules` : "";
+                    return mods > 1 ? ` · ${mods} modules` : "";
                   })()}
                 </div>
               </div>
@@ -6511,20 +6535,22 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-1.5">
           <div className="text-[11px] text-gray-500 mb-2">
-            {a.length} file{a.length === 1 ? "" : "s"} · {formatBytes(total)}
+            {a.length} file{a.length === 1 ? "" : "s"} · {formatBytes(total)}
           </div>
           {a.map((h) => (
             <a
               href={h.url}
               onClick={p}
               key={h.path}
-              className="flex items-center gap-2.5 px-3 py-2.5 bg-gray-800/70 border border-gray-700 rounded-sm text-sm text-gray-200 transition-colors hover:border-amber-600 hover:bg-gray-800"
+              className="flex items-center gap-3 p-2 pr-3 bg-gray-800/70 border border-gray-700 rounded-sm text-sm text-gray-200 transition-colors hover:border-amber-600 hover:bg-gray-800"
+              title={`Download ${h.name}`}
             >
-              <Download className="w-4 h-4 text-amber-400 flex-shrink-0" />
-              <span className="flex-1 min-w-0 truncate" title={h.name}>
-                {h.name}
+              <FileThumb file={h} />
+              <span className="flex-1 min-w-0">
+                <span className="block truncate">{h.name}</span>
+                <span className="block text-xs text-gray-500">{formatBytes(h.size)}</span>
               </span>
-              <span className="text-xs text-gray-500 flex-shrink-0">{formatBytes(h.size)}</span>
+              <Download className="w-4 h-4 text-amber-400 flex-shrink-0" />
             </a>
           ))}
         </div>
@@ -6629,11 +6655,11 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
                       </span>
                       <span className="block text-xs mt-0.5 truncate">
                         <span className="font-mono text-emerald-400">{tc?.test_id || "Test"}</span>
-                        <span className="text-gray-400"> · {tc?.title || "Removed test"}</span>
+                        <span className="text-gray-400"> · {tc?.title || "Removed test"}</span>
                       </span>
                       <span className="block text-[11px] text-gray-500 mt-0.5">
                         {pg.field || "Note"}
-                        {pg.tester_tab && pg.from_role === "tester" ? "" : pg.tester_tab ? ` · ${pg.tester_tab}'s results` : ""}
+                        {pg.tester_tab && pg.from_role === "tester" ? "" : pg.tester_tab ? ` · ${pg.tester_tab}'s results` : ""}
                       </span>
                       {pg.snippet && (
                         <span className="block mt-1.5 text-xs text-gray-300 leading-snug border-l-2 border-gray-700 pl-2 line-clamp-3">
@@ -6711,7 +6737,7 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
             className={`w-4 h-4 ${!pingsOpen && unread > 0 ? (ringBurst > 0 ? "uat-bell-ring" : "uat-bell-nudge") : ""}`}
             onAnimationEnd={(r) => r.animationName === "uat-bell-ring" && setRingBurst(0)}
           />
-          <RailLabel>Pings{unread > 0 ? ` · ${unread} unread` : ""}</RailLabel>
+          <RailLabel>Pings{unread > 0 ? ` · ${unread} unread` : ""}</RailLabel>
           {unread > 0 && <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-gray-900" />}
         </button>
         {onOptions && (
@@ -6806,7 +6832,7 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
               className="group relative inline-flex items-center justify-center w-8 h-8 rounded-sm transition-colors text-gray-600 cursor-default"
             >
               <Globe className="w-4 h-4" />
-              <RailLabel>Test Overview is off · ask your admin</RailLabel>
+              <RailLabel>Test Overview is off · ask your admin</RailLabel>
             </span>
           ))}
       </div>
@@ -7058,10 +7084,10 @@ function ResyncTestsModal({ session: e, onClose: t, onDone: a }) {
     );
   let K = (y) => {
     if (y.skipped) return <span className="text-gray-500">{y.skipped}</span>;
-    if (!y.include) return <span className="text-gray-500">Not included · left as is</span>;
+    if (!y.include) return <span className="text-gray-500">Not included · left as is</span>;
     let E = A?.perSource.find((O) => O.name === y.name);
     if (!E) return null;
-    if (E.isNewTab) return <span className="text-sky-300">New tab · {E.total} tests</span>;
+    if (E.isNewTab) return <span className="text-sky-300">New tab · {E.total} tests</span>;
     let D = [
       E.updated && `${E.updated} updated`,
       E.added && `${E.added} new`,
@@ -7069,7 +7095,7 @@ function ResyncTestsModal({ session: e, onClose: t, onDone: a }) {
       E.restored && `${E.restored} restored`,
       E.removed && `${E.removed} removed`,
     ].filter(Boolean);
-    return <span className={D.length ? "text-amber-300" : "text-gray-500"}>{D.length ? D.join(" · ") : "No changes"}</span>;
+    return <span className={D.length ? "text-amber-300" : "text-gray-500"}>{D.length ? D.join(" · ") : "No changes"}</span>;
   };
   let G = A ? A.added.length + A.updated.length + A.moved.length + A.restored.length + A.removed.length : 0;
   return (
@@ -7093,9 +7119,9 @@ function ResyncTestsModal({ session: e, onClose: t, onDone: a }) {
             <div className="text-lg font-semibold text-gray-100 mb-1">Session updated</div>
             <div className="text-sm text-gray-400">
               {!A ? "Read me updated." : null}
-              {A && <>{A.updated.length} updated · {A.added.length} new · {A.moved.length} moved
-              {A.restored.length ? ` · ${A.restored.length} restored` : ""} · {A.removed.length} removed from sheet</>}
-              {A && v.readmeUpdated ? " · Read me updated" : ""}
+              {A && <>{A.updated.length} updated · {A.added.length} new · {A.moved.length} moved
+              {A.restored.length ? ` · ${A.restored.length} restored` : ""} · {A.removed.length} removed from sheet</>}
+              {A && v.readmeUpdated ? " · Read me updated" : ""}
             </div>
             <div className="text-xs text-gray-500 mt-2">
               All existing results were kept.
@@ -7185,7 +7211,7 @@ alter table test_cases add column if not exists content_updated_at timestamptz;`
                           <span className="text-xs flex-shrink-0 text-right">
                             {E ? (
                               <span className={D ? "text-sky-300" : "text-gray-500"}>
-                                {D ? "Update testers' Read me" : "Read me · left as is"}
+                                {D ? "Update testers' Read me" : "Read me · left as is"}
                               </span>
                             ) : (
                               K(y)
@@ -7210,10 +7236,10 @@ alter table test_cases add column if not exists content_updated_at timestamptz;`
                     {se("updated", A.updated, "text-amber-300", (y) =>
                       `${y.changedFields.map((E) => RESYNC_FIELD_LABELS[E] || E).join(", ")} changed`,
                     )}
-                    {se("new", A.added, "text-sky-300", (y) => `${y.row.title || ""} · ${y.row.module}`)}
+                    {se("new", A.added, "text-sky-300", (y) => `${y.row.title || ""} · ${y.row.module}`)}
                     {se("moved to another tab", A.moved, "text-violet-300", (y) => `${y.existing.module} → ${y.row.module}`)}
                     {se("restored (back in the sheet)", A.restored, "text-emerald-300", (y) => y.row.title || "")}
-                    {se("removed from the sheet (hidden, results kept)", A.removed, "text-red-300", (y) => `${y.title || ""} · ${y.module}`)}
+                    {se("removed from the sheet (hidden, results kept)", A.removed, "text-red-300", (y) => `${y.title || ""} · ${y.module}`)}
                     {A.leftAlone.length > 0 && (
                       <div className="text-xs text-gray-500">
                         Not in this upload, left as is: {A.leftAlone.join(", ")} ({A.leftAloneCount} test
@@ -7869,14 +7895,14 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
                   <details className="group mt-2 border border-gray-800 rounded-sm">
                     <summary className="flex items-center gap-2 px-3 py-2 cursor-pointer select-none text-xs text-gray-300 hover:bg-gray-800/40">
                       <ChevronRight className="w-3.5 h-3.5 text-gray-500 transition-transform group-open:rotate-90" />
-                      Removed from sheet ({removedTests.length}) · hidden from testers, results kept
+                      Removed from sheet ({removedTests.length}) · hidden from testers, results kept
                     </summary>
                     <div className="px-3 pb-2 pt-1 space-y-1 max-h-48 overflow-y-auto">
                       {removedTests.map((E) => (
                         <div className="flex items-center gap-2 text-xs" key={E.id}>
                           <span className="font-mono text-emerald-400 flex-shrink-0">{E.test_id || "—"}</span>
                           <span className="text-gray-400 truncate flex-1">
-                            {E.title} · {E.module}
+                            {E.title} · {E.module}
                           </span>
                           <button
                             onClick={() => restoreTest(E.id)}
@@ -7927,7 +7953,7 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
                   className="w-full px-3 py-2 bg-gray-950 border border-gray-800 text-gray-100 placeholder-gray-500 rounded-sm text-base sm:text-sm focus:outline-none focus:border-emerald-500"
                 />
                 <div className="text-[11px] text-gray-500 mt-1">
-                  Tabs will read “{shortName.trim() || sessionShortName({ name: r })} · Tester – {APP_NAME}”. Leave empty to use the first word of the session name.
+                  Tabs will read “{shortName.trim() || sessionShortName({ name: r })} · Tester – {APP_NAME}”. Leave empty to use the first word of the session name.
                 </div>
               </div>
               <div>
@@ -8396,7 +8422,7 @@ function CreateSessionWizard({ onCancel: e, onCreated: t }) {
               <div className="text-sm">
                 <div className="text-emerald-300 font-medium">{o?.label || o?.name}</div>
                 <div className="text-xs text-gray-500 mt-1">
-                  {l.testCases.length} test case{l.testCases.length === 1 ? "" : "s"} parsed ·{" "}
+                  {l.testCases.length} test case{l.testCases.length === 1 ? "" : "s"} parsed ·{" "}
                   {l.testers.length} tester{l.testers.length === 1 ? "" : "s"} detected
                 </div>
               </div>
@@ -8466,12 +8492,12 @@ function CreateSessionWizard({ onCancel: e, onCreated: t }) {
                     <span className="text-xs text-gray-500 flex-shrink-0 text-right">
                       {X ? (
                         <span className={ve ? "text-sky-300" : "text-gray-500"}>
-                          {ve ? "Read me for testers" : "Read me · not used"}
+                          {ve ? "Read me for testers" : "Read me · not used"}
                         </span>
                       ) : P.skipped ? (
                         P.skipped
                       ) : (
-                        `${P.testCases.length} test${P.testCases.length === 1 ? "" : "s"}${P.hidden ? " · hidden tab" : ""}`
+                        `${P.testCases.length} test${P.testCases.length === 1 ? "" : "s"}${P.hidden ? " · hidden tab" : ""}`
                       )}
                     </span>
                   </label>
@@ -10772,7 +10798,7 @@ function SidebarResizeHandle({ width, setWidth }) {
           setWidth(width + (ev.key === "ArrowRight" ? 20 : -20));
         }
       }}
-      title="Drag to resize · double-click to reset"
+      title="Drag to resize · double-click to reset"
       className="group absolute top-0 bottom-0 -right-1 w-2 z-20 cursor-col-resize focus:outline-none"
     >
       <span
@@ -10976,7 +11002,7 @@ function SidebarFooter({ name, role, onSettings, grouped, onToggleGrouped, onCol
         <button
           onClick={() => onToggleGrouped(!grouped)}
           className="w-7 h-7 flex items-center justify-center rounded-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100"
-          title={grouped ? "Grouped by module · Switch to a plain list in sheet order" : "Plain list in sheet order · Switch to grouping by module"}
+          title={grouped ? "Grouped by module · Switch to a plain list in sheet order" : "Plain list in sheet order · Switch to grouping by module"}
           aria-label={grouped ? "Show as a plain list" : "Group by module"}
         >
           {grouped ? <LayoutList className="w-4 h-4" /> : <List className="w-4 h-4" />}
@@ -11146,7 +11172,7 @@ function TesterSidebar({
           <h2 className="flex-1 min-w-0 truncate text-sm font-semibold text-gray-100">{a}</h2>
         </div>
         <div
-          title={`${counts.Pass || 0} pass · ${failed} fail · ${counts.Blocked || 0} blocked · ${counts["Needs Review"] || 0} needs review · ${counts["Not Tested"] || 0} not tested`}
+          title={`${counts.Pass || 0} pass · ${failed} fail · ${counts.Blocked || 0} blocked · ${counts["Needs Review"] || 0} needs review · ${counts["Not Tested"] || 0} not tested`}
         >
           <StatusSplitBar counts={counts} />
           <div className="flex items-center justify-between text-xs text-gray-400 mt-1.5">
@@ -11242,7 +11268,7 @@ function TesterSidebar({
           >
             <RefreshCw className="w-3.5 h-3.5" />
             {retestCount} ready to retest
-            {g === "__retest" ? " · showing" : ""}
+            {g === "__retest" ? " · showing" : ""}
           </button>
         )}
       </div>
@@ -11304,20 +11330,19 @@ function TesterSidebar({
         )}
       </div>
       <SidebarFooter name={r} role="Tester" onCollapse={t} onSettings={() => D(true)} grouped={listGrouped} onToggleGrouped={sameModuleForAll(l) ? null : setListGrouped} />
-      {E && (
-        <SettingsModal
-          baseUrl={T}
-          setBaseUrl={A}
-          hasBaseUrlOverride={j}
-          resetBaseUrl={M}
-          myName={r}
-          roleLabel="Signed in"
-          onSwitchRequested={() => V(true)}
-          onResetRequested={s ? () => se(true) : undefined}
-          resetDescription="Delete every status, severity, note, observation, step check, recording, and screenshot in your own tab. Other testers' tabs are not affected."
-          onClose={() => D(false)}
-        />
-      )}
+      <SettingsModal
+        open={!!E}
+        baseUrl={T}
+        setBaseUrl={A}
+        hasBaseUrlOverride={j}
+        resetBaseUrl={M}
+        myName={r}
+        roleLabel="Signed in"
+        onSwitchRequested={() => V(true)}
+        onResetRequested={s ? () => se(true) : undefined}
+        resetDescription="Delete every status, severity, note, observation, step check, recording, and screenshot in your own tab. Other testers' tabs are not affected."
+        onClose={() => D(false)}
+      />
       {W && (
         <ConfirmDialog
           title="Switch user?"
@@ -11381,7 +11406,7 @@ function TestCrumb({ tc: e }) {
           {e.feature && e.feature !== "—" ? e.feature : ""}
         </span>
       )}
-      {e.initial_tester && <span>· Assigned to {e.initial_tester}</span>}
+      {e.initial_tester && <span>· Assigned to {e.initial_tester}</span>}
       {e.priority && (
         <span className="font-mono text-[11px] px-1 border border-gray-700 rounded-sm text-gray-300" title={`Priority: ${e.priority}`}>
           {e.priority}
@@ -11517,7 +11542,7 @@ function SectionLabel({ children, hint }) {
   return (
     <div className="text-xs text-gray-400 mb-1.5">
       {children}
-      {hint && <span className="text-gray-500"> · {hint}</span>}
+      {hint && <span className="text-gray-500"> · {hint}</span>}
     </div>
   );
 }
@@ -11849,7 +11874,7 @@ function TesterTestDetail({
             <Fragment>
               {p.updated_at && cur !== "Not Tested" ? (
                 <span title={new Date(p.updated_at).toLocaleString()}>
-                  Last edit{p.updated_by ? ` by ${p.updated_by}` : ""} · {timeAgo(p.updated_at)}
+                  Last edit{p.updated_by ? ` by ${p.updated_by}` : ""} · {timeAgo(p.updated_at)}
                 </span>
               ) : (
                 <span>Not edited yet</span>
@@ -11930,7 +11955,7 @@ function TesterTestDetail({
               <TestDefinitionColumn c={c} p={p} ro={ro} onToggleStep={k} onStepNote={C} devNotes={dsn} />
               <div className="flex flex-col gap-5 min-w-0">
                 {needsRetest && (
-                  <Callout tone="retest" icon={RefreshCw} title={`Fixed by ${rr.developer_name} · ${timeAgo(rr.done_at)}, ready to retest`}>
+                  <Callout tone="retest" icon={RefreshCw} title={`Fixed by ${rr.developer_name} · ${timeAgo(rr.done_at)}, ready to retest`}>
                     {rr.note && rr.note.trim() && (
                       <div className="mt-0.5 text-[13px] whitespace-pre-wrap opacity-90">
                         {normalizePath(rr.note)}
@@ -11987,7 +12012,7 @@ function TesterTestDetail({
                   </div>
                 )}
                 <div>
-                  <SectionLabel hint={ro ? null : "@ to ping someone · # to link a screenshot"}>Tester notes</SectionLabel>
+                  <SectionLabel hint={ro ? null : "@ to ping someone · # to link a screenshot"}>Tester notes</SectionLabel>
                   <MentionTextarea
                     value={p.notes || ""}
                     onChange={(f) => l({ notes: prettyArrows(f.target.value) })}
@@ -12168,7 +12193,7 @@ function ExpectedResultChecklist({ value: e, checks: t, onToggle: a, notes: nt, 
   let met = r.items.filter((x, d) => o[expectedCheckKey(d)] === "done").length;
   let notMet = r.items.filter((x, d) => o[expectedCheckKey(d)] === "blocked").length;
   let unsure = r.items.filter((x, d) => o[expectedCheckKey(d)] === "unsure").length;
-  let hint = `${met} of ${r.items.length} met${notMet ? ` · ${notMet} not met` : ""}${unsure ? ` · ${unsure} unsure` : ""}`;
+  let hint = `${met} of ${r.items.length} met${notMet ? ` · ${notMet} not met` : ""}${unsure ? ` · ${unsure} unsure` : ""}`;
   return (
     <div>
       <SectionLabel hint={hint}>Expected result</SectionLabel>
@@ -12265,7 +12290,7 @@ function StepRow({ idx: e, step: t, state: a, note: r, onToggle: o, onNote: s, c
           )}
           {otherDev.map((n) => (
             <div key={n.developer_name} className="mt-1.5 pl-2.5 py-1 border-l-2 border-gray-500 rounded-none">
-              <div className="text-[11px] text-gray-400">{n.developer_name} · developer</div>
+              <div className="text-[11px] text-gray-400">{n.developer_name} · developer</div>
               <div className="text-[13px] text-gray-200 whitespace-pre-wrap">{normalizePath(n.note)}</div>
             </div>
           ))}
@@ -12274,7 +12299,7 @@ function StepRow({ idx: e, step: t, state: a, note: r, onToggle: o, onNote: s, c
             (r || myDev) &&
             (devOpen || myDev ? (
               <div className="mt-1.5">
-                <div className="text-[11px] text-gray-400 mb-1">Your reply · visible to testers</div>
+                <div className="text-[11px] text-gray-400 mb-1">Your reply · visible to testers</div>
                 <textarea
                   autoFocus={devOpen && !myDev}
                   value={myDev}
@@ -13552,7 +13577,7 @@ function ExportIssuesModal({ sessionName: e, testCases: t, findings: a, visibleC
             </div>
           </div>
           <div className="text-xs text-gray-400">
-            {x.length} test{x.length === 1 ? "" : "s"} · {g} screenshot{g === 1 ? "" : "s"} (arrows, circles and labels included) · recordings as links
+            {x.length} test{x.length === 1 ? "" : "s"} · {g} screenshot{g === 1 ? "" : "s"} (arrows, circles and labels included) · recordings as links
           </div>
           {b && <div className="text-xs text-amber-300">{b}</div>}
         </div>
@@ -13711,7 +13736,7 @@ function DevSidebar({
                   if (be.key === "Enter" || be.key === " ") flip(be);
                 }}
                 className={`flex-shrink-0 rounded-sm ${nm ? "text-gray-500 hover:text-gray-300" : "text-sky-400 hover:text-sky-300"}`}
-                title={nm ? "Fixed, not merged · Click to mark retest ready" : "Fixed, retest ready · Click to set back to not merged"}
+                title={nm ? "Fixed, not merged · Click to mark retest ready" : "Fixed, retest ready · Click to set back to not merged"}
               >
                 <CircleCheck className="w-4 h-4" />
               </span>
@@ -13966,20 +13991,19 @@ function DevSidebar({
           onClose={() => setExportOpen(false)}
         />
       )}
-      {se && (
-        <SettingsModal
-          baseUrl={w}
-          setBaseUrl={T}
-          hasBaseUrlOverride={A}
-          resetBaseUrl={j}
-          myName={r}
-          roleLabel="Reviewing"
-          onSwitchRequested={() => W(true)}
-          onResetRequested={s ? () => F(true) : undefined}
-          resetDescription="Delete every In Progress / Fixed mark you've made in this session, along with any notes you wrote. Other developers' work is not affected."
-          onClose={() => E(false)}
-        />
-      )}
+      <SettingsModal
+        open={!!se}
+        baseUrl={w}
+        setBaseUrl={T}
+        hasBaseUrlOverride={A}
+        resetBaseUrl={j}
+        myName={r}
+        roleLabel="Reviewing"
+        onSwitchRequested={() => W(true)}
+        onResetRequested={s ? () => F(true) : undefined}
+        resetDescription="Delete every In Progress / Fixed mark you've made in this session, along with any notes you wrote. Other developers' work is not affected."
+        onClose={() => E(false)}
+      />
       {M && (
         <ConfirmDialog
           title="Switch user?"
@@ -14276,7 +14300,7 @@ function ImportedDataSection({ testCases, parsed = false, heading = "What this s
       {!defaultOpen && (
       <div className="text-sm text-gray-200">
           {rows.length - none.length} of {rows.length} shown
-          {none.length > 0 && !defaultOpen && <span className="text-gray-400"> · {none.length} missing because the sheet didn’t include them</span>}
+          {none.length > 0 && !defaultOpen && <span className="text-gray-400"> · {none.length} missing because the sheet didn’t include them</span>}
         </div>
       )}
       {/* With the list always shown (About panel), the "Missing: …" line and the toggle would just repeat it. */}
@@ -14294,7 +14318,7 @@ function ImportedDataSection({ testCases, parsed = false, heading = "What this s
         <div className={`${defaultOpen ? "mt-3" : "mt-2"} space-y-4`}>
           {rows.some((r2) => r2.count > 0) && (
             <div>
-              <div className="text-xs font-medium text-gray-400 mb-1.5">Shown · {rows.filter((r2) => r2.count > 0).length}</div>
+              <div className="text-xs font-medium text-gray-400 mb-1.5">Shown · {rows.filter((r2) => r2.count > 0).length}</div>
               <div className="border border-gray-800 rounded-sm divide-y divide-gray-800">
                 {rows
                   .filter((r2) => r2.count > 0)
@@ -14313,7 +14337,7 @@ function ImportedDataSection({ testCases, parsed = false, heading = "What this s
           )}
           {none.length > 0 && (
             <div>
-              <div className="text-xs font-medium text-gray-400 mb-0.5">Missing · {none.length}</div>
+              <div className="text-xs font-medium text-gray-400 mb-0.5">Missing · {none.length}</div>
               <div className="text-xs text-gray-500 mb-1.5">The sheet didn’t include these columns, so they don’t appear in this session.</div>
               <div className="border border-gray-800 rounded-sm divide-y divide-gray-800">
                 {none.map((r2) => (
@@ -14380,8 +14404,10 @@ function SettingsModal({
   onResetRequested: i,
   resetDescription: u,
   onClose: d,
+  open = true,
 }) {
   useEffect(() => {
+    if (!open) return;
     let c = (p) => {
       if (p.key === "Escape") {
         d();
@@ -14389,11 +14415,12 @@ function SettingsModal({
     };
     window.addEventListener("keydown", c);
     return () => window.removeEventListener("keydown", c);
-  }, [d]);
+  }, [d, open]);
   // A side panel like Pings / Read me / About (a bottom sheet on phones). Clicking outside it closes it,
   // except on the rail's Options button, which toggles it itself.
   let panelRef = useRef(null);
   useEffect(() => {
+    if (!open) return;
     let down = (ev) => {
       let tgt = ev.target;
       if (panelRef.current?.contains(tgt)) return;
@@ -14408,17 +14435,22 @@ function SettingsModal({
       document.removeEventListener("pointerdown", down);
       window.removeEventListener("uat-close-options", other);
     };
-  }, [d]);
+  }, [d, open]);
   // Rendered at the page's top level: on phones the test list is a slid-away drawer, and anything fixed
   // inside it would be positioned off-screen with it.
   return createPortal(
     <Fragment>
-      <div className="sm:hidden fixed inset-0 z-30 bg-black/40 slide-scrim" onClick={d} aria-hidden="true" />
+      <div
+        className={`sm:hidden fixed inset-0 z-30 bg-black/40 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        onClick={d}
+        aria-hidden="true"
+      />
       <aside
         ref={panelRef}
         role="dialog"
         aria-label="Options panel"
-        className="slide-panel fixed z-40 bottom-0 right-0 sm:top-0 sm:right-11 w-full sm:w-[28rem] max-sm:h-[88dvh] max-sm:rounded-t-[6px] max-sm:border-t flex flex-col bg-gray-900 sm:border-l border-gray-700 shadow-2xl"
+        aria-hidden={!open}
+        className={`fixed z-40 bottom-0 right-0 sm:top-0 sm:right-11 w-full sm:w-[28rem] max-sm:h-[88dvh] max-sm:rounded-t-[6px] max-sm:border-t flex flex-col bg-gray-900 sm:border-l border-gray-700 shadow-2xl transition-transform duration-300 ease-out ${open ? "translate-x-0 translate-y-0" : "max-sm:translate-y-[105%] sm:translate-x-[calc(100%+120px)] pointer-events-none"}`}
       >
         <div className="flex-shrink-0 flex items-center gap-2.5 px-5 py-4 border-b border-gray-800">
           <SlidersHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
@@ -14626,7 +14658,7 @@ function ScreenshotDropzone({ disabled: e, isUploading: t, onFiles: a }) {
         <Fragment>
           <div className="text-sm text-gray-300">Click, drag, or paste screenshots</div>
           <div className="text-[10px] text-gray-500 mt-0.5">
-            Tip: paste with Ctrl/Cmd+V anywhere on this page · max 10 MB per file
+            Tip: paste with Ctrl/Cmd+V anywhere on this page · max 10 MB per file
           </div>
         </Fragment>
       )}
@@ -15214,7 +15246,7 @@ function ScreenshotLightbox({
                       <div
                         key={M.id}
                         style={F}
-                        title={r && h === "select" ? "Drag to move · double-click to edit · Delete to remove" : undefined}
+                        title={r && h === "select" ? "Drag to move · double-click to edit · Delete to remove" : undefined}
                         onPointerDown={(E) => {
                           if (!r) return;
                           E.stopPropagation();
@@ -15516,8 +15548,8 @@ function DevMarkCard({ mark: e, forTester: ft = false }) {
   let a = e.status === "in_progress";
   let pill = t
     ? nm
-      ? { label: ft ? "Fixed, not on the test site yet" : "Fixed · not merged", cls: "border border-gray-600 text-gray-300" }
-      : { label: ft ? "Fixed · ready to retest" : "Fixed · retest ready", cls: "bg-sky-500/15 text-sky-300" }
+      ? { label: ft ? "Fixed, not on the test site yet" : "Fixed · not merged", cls: "border border-gray-600 text-gray-300" }
+      : { label: ft ? "Fixed · ready to retest" : "Fixed · retest ready", cls: "bg-sky-500/15 text-sky-300" }
     : a
       ? { label: "In progress", cls: "bg-gray-800 text-gray-300" }
       : null;
@@ -15612,7 +15644,7 @@ function DevTestDetail({
             <Fragment>
               {c.updated_at && p !== "Not Tested" ? (
                 <span title={new Date(c.updated_at).toLocaleString()}>
-                  Last edit{c.updated_by ? ` by ${c.updated_by}` : ""} · {timeAgo(c.updated_at)}
+                  Last edit{c.updated_by ? ` by ${c.updated_by}` : ""} · {timeAgo(c.updated_at)}
                 </span>
               ) : (
                 <span>{tn ? `${tn} hasn’t tested this yet` : "Not tested yet"}</span>
@@ -15756,7 +15788,7 @@ function DevTestDetail({
                   </div>
                 </div>
                 <div>
-                  <SectionLabel hint="visible to testers and other devs · @ to ping someone">Note</SectionLabel>
+                  <SectionLabel hint="visible to testers and other devs · @ to ping someone">Note</SectionLabel>
                   <MentionTextarea
                     value={_}
                     onChange={(C) => {
