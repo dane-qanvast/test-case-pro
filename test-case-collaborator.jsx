@@ -15,6 +15,7 @@ import React, {
   useState,
 } from "react";
 import * as ReactDOM from "react-dom/client";
+import { createPortal } from "react-dom";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
@@ -11618,6 +11619,7 @@ function TestDefinitionColumn({ c, p, ro, onToggleStep, onStepNote, stepsCheckLe
           onToggle={ro || !onToggleStep ? null : (f) => onToggleStep(expectedCheckKey(f))}
           notes={p.step_notes}
           onNote={ro || !onStepNote ? null : (f, w) => onStepNote(f, w)}
+          checkLeft={stepsCheckLeft}
         />
       )}
       <TwoUp>
@@ -11695,13 +11697,12 @@ function TesterTestDetail({
       ...(p.step_checks || {}),
     };
     let ee = String(f).startsWith("exp-");
+    // Same order for steps and expected-result items: good → unsure / needs review → not met / unable → clear.
     if (w === "done") {
-      T[f] = ee ? "blocked" : "review";
-    } else if (w === "review") {
+      T[f] = ee ? "unsure" : "review";
+    } else if (w === "review" || w === "unsure") {
       T[f] = "blocked";
-    } else if (w === "blocked" && ee) {
-      T[f] = "unsure";
-    } else if (w === "blocked" || w === "unsure") {
+    } else if (w === "blocked") {
       delete T[f];
     } else {
       T[f] = "done";
@@ -12155,103 +12156,40 @@ var parseExpectedChecklist = (e) => {
   return { intro: r.join("\n"), items: a.filter(Boolean) };
 };
 var expectedCheckKey = (e) => `exp-${e}`;
-// Per-item note under an expected-result checklist item (saved in step_notes under "exp-<n>").
-function ExpectedItemNote({ note: e, onNote: t }) {
-  let [a, r] = useState(false);
-  if (!t) {
-    return e ? (
-      <div className="ml-[26px] mt-1 mb-0.5 px-2 py-1 bg-gray-950/70 border-l-2 border-gray-600 text-xs text-gray-200 whitespace-pre-wrap rounded-sm">
-        {normalizePath(e)}
-      </div>
-    ) : null;
-  }
-  return a || e ? (
-    <div className="ml-[26px] mt-1 mb-0.5">
-      <MentionTextarea
-        autoFocus={a}
-        value={e || ""}
-        onChange={(o) => t(prettyArrows(o.target.value))}
-        onBlur={() => r(false)}
-        rows={2}
-        placeholder="Type @ to ping someone, # to link a screenshot."
-        className="w-full px-2 py-1.5 bg-gray-950 border border-gray-700 text-gray-200 placeholder-gray-500 rounded-sm text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 resize-y"
-      />
-    </div>
-  ) : (
-    <button
-      type="button"
-      onClick={() => r(true)}
-      className="ml-[26px] text-[11px] text-gray-500 hover:text-gray-300"
-    >
-      + Add note
-    </button>
-  );
-}
-function ExpectedResultChecklist({ value: e, checks: t, onToggle: a, notes: nt, onNote: on }) {
+// Expected result. A checklist ("✓ …" lines) uses the same rows, checkbox and colours as the steps:
+// tick once = met, twice = unsure, three times = not met. Plain text shows like the other detail fields.
+var EXPECTED_LABELS = { done: "Met", review: "Unsure", blocked: "Not met" };
+function ExpectedResultChecklist({ value: e, checks: t, onToggle: a, notes: nt, onNote: on, checkLeft = false }) {
   let r = parseExpectedChecklist(e);
   if (!r) {
-    return <DetailField label="Expected result" value={e} highlight={true} />;
+    return <DetailField label="Expected result" value={e} />;
   }
   let o = t || {};
-  let l = r.items.filter((i, u) => o[expectedCheckKey(u)] === "done").length;
-  let i = r.items.filter((u, d) => o[expectedCheckKey(d)] === "blocked").length;
-  let n = r.items.filter((u, d) => o[expectedCheckKey(d)] === "unsure").length;
+  let met = r.items.filter((x, d) => o[expectedCheckKey(d)] === "done").length;
+  let notMet = r.items.filter((x, d) => o[expectedCheckKey(d)] === "blocked").length;
+  let unsure = r.items.filter((x, d) => o[expectedCheckKey(d)] === "unsure").length;
+  let hint = `${met} of ${r.items.length} met${notMet ? ` · ${notMet} not met` : ""}${unsure ? ` · ${unsure} unsure` : ""}`;
   return (
     <div>
-      <div className="flex items-center gap-1.5 text-xs text-gray-400 mb-1.5">
-        Expected result
-        <span className="text-gray-500">· 
-          {l} of {r.items.length} met{i > 0 ? ` · ${i} not met` : ""}
-          {n > 0 ? ` · ${n} unsure` : ""}
-        </span>
-      </div>
-      <div className="bg-gray-800/60 rounded-sm py-1.5">
-        {r.intro && <div className="px-3 pb-1 text-sm text-gray-100 whitespace-pre-wrap">{normalizePath(r.intro)}</div>}
-        {r.items.map((u, d) => {
-          let c = o[expectedCheckKey(d)];
-          let p = c === "done";
-          let h = c === "blocked";
-          let q = c === "unsure";
-          let b = p ? "Mark as not met" : h ? "Mark as unsure" : q ? "Clear" : "Mark as met";
-          let _ = (
-            <span
-              className={`w-4 h-4 mt-0.5 rounded-sm flex items-center justify-center flex-shrink-0 transition-colors ${p ? "bg-green-600 border-2 border-green-600" : h ? "bg-red-600 border-2 border-red-600" : q ? "bg-yellow-500 border-2 border-yellow-500" : `border-2 border-gray-600 ${a ? "group-hover:border-gray-400" : ""}`}`}
-            >
-              {p && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
-              {h && <X className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
-              {q && <span className="text-[10px] leading-none font-black text-white">?</span>}
-            </span>
-          );
-          let S = (
-            <span className={`flex-1 min-w-0 text-sm whitespace-pre-wrap ${p ? "text-green-200" : h ? "text-red-200" : q ? "text-yellow-200" : "text-gray-100"}`}>
-              {normalizePath(u)}
-              {h && (
-                <span className="ml-2 text-[11px] font-semibold text-red-300">Not as expected</span>
-              )}
-              {q && <span className="ml-2 text-[11px] font-semibold text-yellow-300">Unsure</span>}
-            </span>
-          );
-          let m = (nt || {})[expectedCheckKey(d)];
+      <SectionLabel hint={hint}>Expected result</SectionLabel>
+      {r.intro && <div className="mb-1.5 text-sm text-gray-200 whitespace-pre-wrap">{normalizePath(r.intro)}</div>}
+      <div className="flex flex-col gap-1.5">
+        {r.items.map((item, d) => {
+          let k = expectedCheckKey(d);
+          let st = o[k] === "unsure" ? "review" : o[k];
           return (
-            <div className="px-3 py-1" key={d}>
-              {a ? (
-                <button
-                  type="button"
-                  onClick={() => a(d)}
-                  title={b}
-                  className="group w-full flex items-start gap-2.5 text-left rounded-sm transition-colors hover:bg-gray-800"
-                >
-                  {_}
-                  {S}
-                </button>
-              ) : (
-                <div className="flex items-start gap-2.5">
-                  {_}
-                  {S}
-                </div>
-              )}
-              <ExpectedItemNote note={m} onNote={on ? (w) => on(expectedCheckKey(d), w) : null} />
-            </div>
+            <StepRow
+              key={d}
+              idx={d}
+              step={item}
+              state={st}
+              note={(nt || {})[k]}
+              onToggle={a ? () => a(d) : null}
+              onNote={on ? (w) => on(k, w) : null}
+              checkLeft={checkLeft}
+              labels={EXPECTED_LABELS}
+              marker="•"
+            />
           );
         })}
       </div>
@@ -12261,14 +12199,15 @@ function ExpectedResultChecklist({ value: e, checks: t, onToggle: a, notes: nt, 
 function DetailField({ label: e, value: t, highlight: a }) {
   return (
     <div>
-      <div className="text-xs text-gray-400 mb-1.5">{e}</div>
+      <SectionLabel>{e}</SectionLabel>
       <div className={`text-sm whitespace-pre-wrap ${a ? "bg-gray-800/60 px-3 py-2.5 rounded-sm text-gray-100" : "text-gray-200"}`}>
         {normalizePath(t)}
       </div>
     </div>
   );
 }
-function StepRow({ idx: e, step: t, state: a, note: r, onToggle: o, onNote: s, checkLeft: cl = false, devNotes = [], myDevName = null, onDevNote = null }) {
+function StepRow({ idx: e, step: t, state: a, note: r, onToggle: o, onNote: s, checkLeft: cl = false, devNotes = [], myDevName = null, onDevNote = null, labels = null, marker = null }) {
+  let L = labels || { done: "Done", review: "Works but needs review", blocked: "Unable to proceed" };
   let [l, i] = useState(false);
   let [devOpen, setDevOpen] = useState(false);
   let myDev = onDevNote ? (devNotes.find((n) => n.developer_name === myDevName) || {}).note || "" : "";
@@ -12276,8 +12215,8 @@ function StepRow({ idx: e, step: t, state: a, note: r, onToggle: o, onNote: s, c
   let u = a === "done";
   let d = a === "blocked";
   let v = a === "review";
-  let c = u ? "Mark as works but needs review" : v ? "Mark as unable to proceed" : d ? "Clear check" : "Mark as done";
-  let roLabel = u ? "Done" : v ? "Works but needs review" : d ? "Unable to proceed" : "Not checked";
+  let c = u ? `Mark as ${L.review.toLowerCase()}` : v ? `Mark as ${L.blocked.toLowerCase()}` : d ? "Clear check" : `Mark as ${L.done.toLowerCase()}`;
+  let roLabel = u ? L.done : v ? L.review : d ? L.blocked : "Not checked";
   let box = (
     <span
       className={`w-5 h-5 rounded-sm border-2 flex items-center justify-center transition-colors ${u ? "bg-green-600 border-green-600" : v ? "bg-yellow-500 border-yellow-500" : d ? "bg-red-500 border-red-500" : o ? "border-gray-600 group-hover:border-gray-400" : "border-gray-700"}`}
@@ -12296,12 +12235,12 @@ function StepRow({ idx: e, step: t, state: a, note: r, onToggle: o, onNote: s, c
             {box}
           </span>
         )}
-        <div className="font-mono text-xs text-gray-500 leading-[21px] min-w-[20px] text-right flex-shrink-0">{e + 1}.</div>
+        <div className="font-mono text-xs text-gray-500 leading-[21px] min-w-[20px] text-right flex-shrink-0">{marker ?? `${e + 1}.`}</div>
         <div className="flex-1 min-w-0">
           <div className="text-sm text-gray-100 leading-[21px]">
             {normalizePath(t)}
-            {d && <span className="ml-2 text-[11px] font-semibold text-red-300 whitespace-nowrap">Unable to proceed</span>}
-            {v && <span className="ml-2 text-[11px] font-semibold text-yellow-300 whitespace-nowrap">Works but needs review</span>}
+            {d && <span className="ml-2 text-[11px] font-semibold text-red-300 whitespace-nowrap">{L.blocked}</span>}
+            {v && <span className="ml-2 text-[11px] font-semibold text-yellow-300 whitespace-nowrap">{L.review}</span>}
           </div>
           {!s ? (
             r ? (
@@ -14470,7 +14409,9 @@ function SettingsModal({
       window.removeEventListener("uat-close-options", other);
     };
   }, [d]);
-  return (
+  // Rendered at the page's top level: on phones the test list is a slid-away drawer, and anything fixed
+  // inside it would be positioned off-screen with it.
+  return createPortal(
     <Fragment>
       <div className="sm:hidden fixed inset-0 z-30 bg-black/40 slide-scrim" onClick={d} aria-hidden="true" />
       <aside
@@ -14575,7 +14516,8 @@ function SettingsModal({
           )}
         </div>
       </aside>
-    </Fragment>
+    </Fragment>,
+    document.body,
   );
 }
 // Search bar that takes over the sidebar's search/filter row while open.
