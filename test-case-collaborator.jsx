@@ -6444,7 +6444,6 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
             aria-hidden={!aboutOpen}
           >
             <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-800">
-              <Info className="w-4 h-4 text-gray-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="text-base font-semibold text-gray-100">About this session</div>
                 <div className="text-xs text-gray-500">What this session shows, and anything the sheet didn’t include.</div>
@@ -6484,7 +6483,6 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
             aria-hidden={!readmeOpen}
           >
             <div className="flex items-center gap-2.5 px-5 py-4 border-b border-gray-800">
-              <BookOpen className="w-4 h-4 text-amber-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="text-base font-semibold text-gray-100">Read me</div>
                 <div className="text-xs text-gray-500">Instructions for this test round.</div>
@@ -6518,7 +6516,6 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
         aria-hidden={!i}
       >
         <div className="flex items-start gap-2.5 px-5 pt-5 pb-4 border-b border-gray-800">
-          <Paperclip className="w-4 h-4 text-amber-400 mt-1 flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-base font-semibold text-gray-100">
               {s ? "Sample files" : "Download the sample files first"}
@@ -6593,7 +6590,6 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
         aria-hidden={!pingsOpen}
       >
         <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-800">
-          <Bell className="w-4 h-4 text-amber-400" />
           <div className="min-w-0">
             <div className="text-base font-bold text-gray-100">
               Pings {unread > 0 && <span className="text-xs font-normal text-gray-500">{unread} unread</span>}
@@ -14453,7 +14449,6 @@ function SettingsModal({
         className={`fixed z-40 bottom-0 right-0 sm:top-0 sm:right-11 w-full sm:w-[28rem] max-sm:h-[88dvh] max-sm:rounded-t-[6px] max-sm:border-t flex flex-col bg-gray-900 sm:border-l border-gray-700 shadow-2xl transition-transform duration-300 ease-out ${open ? "translate-x-0 translate-y-0" : "max-sm:translate-y-[105%] sm:translate-x-[calc(100%+120px)] pointer-events-none"}`}
       >
         <div className="flex-shrink-0 flex items-center gap-2.5 px-5 py-4 border-b border-gray-800">
-          <SlidersHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <h3 className="text-base font-semibold text-gray-100">Options</h3>
             <div className="text-xs text-gray-500">Your appearance, links and account for this session.</div>
