@@ -6793,22 +6793,6 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
           </button>
         )}
         </div>
-        {testCases.length > 0 && (
-          <button
-            onClick={() => {
-              u(false);
-              setPingsOpen(false);
-              setReadmeOpen(false);
-              setAboutOpen(!aboutOpen);
-            }}
-            aria-pressed={aboutOpen}
-            className={`group relative inline-flex items-center justify-center w-8 h-8 rounded-sm transition-colors ${aboutOpen ? "bg-gray-700 text-gray-100" : "text-gray-400 hover:bg-gray-800 hover:text-gray-100"}`}
-            aria-label="About this session"
-          >
-            <Info className="w-[18px] h-[18px]" />
-            <RailLabel>About</RailLabel>
-          </button>
-        )}
         {overviewUrl !== undefined &&
           (overviewUrl ? (
             <a
@@ -6831,6 +6815,22 @@ function TesterSampleFilesBar({ sessionId: e, sessionName: t, myName: n, role = 
               <RailLabel>Test Overview is off · ask your admin</RailLabel>
             </span>
           ))}
+        {testCases.length > 0 && (
+          <button
+            onClick={() => {
+              u(false);
+              setPingsOpen(false);
+              setReadmeOpen(false);
+              setAboutOpen(!aboutOpen);
+            }}
+            aria-pressed={aboutOpen}
+            className={`group relative inline-flex items-center justify-center w-8 h-8 rounded-sm transition-colors ${aboutOpen ? "bg-gray-700 text-gray-100" : "text-gray-400 hover:bg-gray-800 hover:text-gray-100"}`}
+            aria-label="About this session"
+          >
+            <Info className="w-[18px] h-[18px]" />
+            <RailLabel>About</RailLabel>
+          </button>
+        )}
       </div>
     </>
   );
@@ -7557,6 +7557,42 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
       live = false;
     };
   }, [e.id]);
+  // Who has logged anything (those names can't be removed; their results stay attached to them).
+  let [withResults, setWithResults] = useState(null);
+  let [removeTarget, setRemoveTarget] = useState(null); // { field: "testers" | "developers", name }
+  let [removeErr, setRemoveErr] = useState("");
+  let loadWithResults = async () => {
+    let [f, m, dn] = await Promise.all([
+      supabase.from("findings").select("tester_name").eq("session_id", e.id),
+      supabase.from("done_marks").select("developer_name").eq("session_id", e.id),
+      supabase.from("dev_step_notes").select("developer_name").eq("session_id", e.id),
+    ]);
+    setWithResults({
+      testers: new Set((f.data || []).map((x) => x.tester_name)),
+      developers: new Set([...(m.data || []), ...(dn.error ? [] : dn.data || [])].map((x) => x.developer_name)),
+    });
+  };
+  useEffect(() => {
+    loadWithResults();
+  }, [e.id]);
+  let canRemove = (field, name) => !!withResults && !withResults[field].has(name);
+  let removePerson = async () => {
+    let { field, name } = removeTarget;
+    setRemoveTarget(null);
+    setRemoveErr("");
+    // Re-read the latest list first so someone who just joined isn't dropped by mistake.
+    let { data, error } = await supabase.from("sessions").select(field).eq("id", e.id).single();
+    if (!error) {
+      let next = (data?.[field] || []).filter((x) => x !== name);
+      ({ error } = await supabase.from("sessions").update({ [field]: next }).eq("id", e.id));
+      if (!error) {
+        e[field] = next;
+        a();
+        return;
+      }
+    }
+    setRemoveErr(error.message || "Couldn’t remove that name.");
+  };
   let [restoringId, setRestoringId] = useState(null);
   let loadRemovedTests = async () => {
     let { data: E, error: D } = await supabase
@@ -7726,6 +7762,16 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
                         key={E}
                       >
                         {E}
+                        {canRemove("testers", E) && (
+                          <button
+                            onClick={() => setRemoveTarget({ field: "testers", name: E })}
+                            className="-mr-1 p-0.5 text-gray-500 hover:text-red-300"
+                            aria-label={`Remove ${E}`}
+                            title="No results yet, so this name can be removed"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
                       </span>
                     ))}
                   </div>
@@ -7798,6 +7844,16 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
                         key={E}
                       >
                         {E}
+                        {canRemove("developers", E) && (
+                          <button
+                            onClick={() => setRemoveTarget({ field: "developers", name: E })}
+                            className="-mr-1 p-0.5 text-gray-500 hover:text-red-300"
+                            aria-label={`Remove ${E}`}
+                            title="No results yet, so this name can be removed"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
                       </span>
                     ))}
                   </div>
@@ -7851,7 +7907,7 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
           </div>
         </div>
         <div className="text-[11px] text-gray-500 leading-relaxed">
-          People can only be added here, not removed; their results stay either way. If you switch a code back on, anyone who signed in while it was off is asked for it on their next visit.
+          Names with no results yet can be removed with ×; anyone who has logged results stays, so their work isn’t lost. If you switch a code back on, anyone who signed in while it was off is asked for it on their next visit.
         </div>
       </AdminCard>
       <AdminCard title="Reports" desc="Live, read-only views of every result. Changes here save straight away.">
@@ -7978,6 +8034,17 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
               {x}
             </div>
           )}
+      {removeErr && <div className="text-xs text-red-300">{removeErr}</div>}
+      {removeTarget && (
+        <ConfirmDialog
+          title={`Remove ${removeTarget.name}?`}
+          message={`${removeTarget.name} will be taken off this session’s ${removeTarget.field === "testers" ? "tester" : "developer"} list. They haven’t logged anything yet, so nothing is lost, and they can add their name again from the sign-in page if needed.`}
+          confirmLabel="Remove"
+          danger={true}
+          onConfirm={removePerson}
+          onCancel={() => setRemoveTarget(null)}
+        />
+      )}
       {(dirty || S || x) && (
         <div className="sticky bottom-0 z-10 -mx-1 px-4 py-3 flex items-center gap-3 bg-gray-900 border border-gray-700 rounded-sm shadow-2xl">
           <span className="flex-1 text-sm text-gray-300">{sheetUrlBad ? "Fix the Google Sheet link to save." : "You have unsaved changes. Cards with changes are marked Unsaved."}</span>
@@ -9156,8 +9223,8 @@ function PortalPicker({ sessionId: e }) {
 }
 // One page to sign in: pick your role, enter the code (if it's on), then pick or add your name.
 // Saves the sign-in the same way the separate screens did, then opens the portal.
-function OnePageSignIn({ session, sessionId, onEnter }) {
-  let [role, setRole] = useState(null); // "tester" | "dev"
+function OnePageSignIn({ session, sessionId, onEnter, initialRole = null }) {
+  let [role, setRole] = useState(initialRole); // "tester" | "dev"
   let [code, setCode] = useState("");
   let [codeErr, setCodeErr] = useState("");
   let [picked, setPicked] = useState(null);
@@ -9389,24 +9456,15 @@ function TesterEntry({ sessionId: e }) {
       <Notice variant="error">Session not found. The link may be wrong, or the session was deleted.</Notice>
     );
   }
-  let S = () => navigateTo(sessionUrl(e));
-  if (t === "code") {
+  // Direct tester link: the same one-page sign-in as the session link, with Tester already chosen.
+  // It saves the sign-in itself; reloading picks it up (and the latest name list).
+  if (t === "code" || t === "name") {
     return (
-      <AccessCodeGate label="Tester portal" sessionName={r.name} onSubmit={h} error={i} onBackToPicker={S} />
-    );
-  } else if (t === "name") {
-    return (
-      <NamePicker
-        label="Tester portal"
-        sessionName={r.name}
-        names={r.testers || []}
-        onSelect={b}
-        onBackToPicker={S}
-        onAddSelf={async (n) => {
-          let res = await addSelfToRoster(e, "testers", n);
-          o({ ...r, testers: res.list });
-          b(res.name);
-        }}
+      <OnePageSignIn
+        session={r}
+        sessionId={e}
+        initialRole="tester"
+        onEnter={(role) => (role === "tester" ? window.location.reload() : navigateTo(portalUrl("dev", e)))}
       />
     );
   } else {
@@ -9435,52 +9493,6 @@ var LOGIN_GRID_BG = {
   backgroundSize: "32px 32px",
   backgroundPosition: "center center",
 };
-function AccessCodeGate({ label: e, sessionName: t, onSubmit: a, error: r, onBackToPicker: o }) {
-  let [s, l] = useState("");
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 p-6" style={LOGIN_GRID_BG}>
-      <div className="relative max-w-sm w-full bg-gray-900 border border-gray-800 rounded-sm p-7">
-        {o && (
-          <button
-            onClick={o}
-            className="inline-flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-300 mb-3"
-          >
-            <ArrowLeft className="w-3 h-3" /> Pick a different role
-          </button>
-        )}
-        <div className="text-xs text-emerald-400 font-semibold mb-1">{e}</div>
-        <h2 className="text-lg font-bold text-gray-100 mb-1">{t}</h2>
-        <p className="text-xs text-gray-500 mb-5">Enter the 4-digit code your admin shared.</p>
-        <form
-          onSubmit={(i) => {
-            i.preventDefault();
-            a(s);
-          }}
-        >
-          <input
-            autoFocus={true}
-            type="text"
-            inputMode="numeric"
-            pattern={"\\d{4}"}
-            maxLength={4}
-            value={s}
-            onChange={(i) => l(i.target.value.replace(/\D/g, "").slice(0, 4))}
-            placeholder="0000"
-            className="w-full px-3 py-3 bg-gray-950 border border-gray-800 text-gray-100 font-mono text-2xl tracking-widest text-center rounded-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-          {r && <div className="mt-2 text-xs text-red-400">{r}</div>}
-          <button
-            type="submit"
-            disabled={s.length !== 4}
-            className="mt-4 w-full px-4 py-2.5 bg-emerald-600 text-gray-950 text-sm font-bold rounded-sm hover:bg-emerald-500 disabled:bg-gray-800 disabled:text-gray-500"
-          >
-            Continue
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}
 // Sign-in: someone not on the roster can add their own name. Re-reads the latest roster first so two people
 // joining at once don't overwrite each other, then saves it on the session.
 // Names typed all in lowercase or all in capitals get tidied ("alex tan" / "ALEX TAN" → "Alex Tan").
@@ -9503,147 +9515,6 @@ async function addSelfToRoster(sessionId, field, name) {
   let { error: e2 } = await supabase.from("sessions").update({ [field]: next }).eq("id", sessionId);
   if (e2) throw e2;
   return { name, list: next };
-}
-function NamePicker({ label: e, sessionName: t, names: a, onSelect: r, onBackToPicker: o, onAddSelf = null }) {
-  let [adding, setAdding] = useState(false);
-  let [newName, setNewName] = useState("");
-  let [addErr, setAddErr] = useState("");
-  let [addBusy, setAddBusy] = useState(false);
-  // Desktop: two columns (the admin's list on the left, adding your own name on the right).
-  let wide = !useIsMobile(768) && !!onAddSelf;
-  let submitNew = async () => {
-    let n = tidyNameCase(newName.trim().replace(/\s+/g, " "));
-    if (n.length < 2) return setAddErr("Enter your name (at least 2 letters).");
-    if (n.length > 40) return setAddErr("Keep it under 40 characters.");
-    let match = a.find((x) => String(x).trim().toLowerCase() === n.toLowerCase());
-    if (match) {
-      setAdding(false);
-      return l(match);
-    }
-    setAddBusy(true);
-    setAddErr("");
-    try {
-      await onAddSelf(n);
-    } catch (err) {
-      setAddErr(err?.message || "Couldn’t add your name. Try again.");
-      setAddBusy(false);
-    }
-  };
-  let [s, l] = useState(null);
-  useEffect(() => {
-    if (!s) {
-      return;
-    }
-    let i = (u) => {
-      if (u.key === "Escape") {
-        l(null);
-      }
-    };
-    window.addEventListener("keydown", i);
-    return () => window.removeEventListener("keydown", i);
-  }, [s]);
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 p-6" style={LOGIN_GRID_BG}>
-      <div className={`relative ${wide && !s ? "max-w-2xl" : "max-w-sm"} w-full bg-gray-900 border border-gray-800 rounded-sm p-7`}>
-        {!s && o && (
-          <button
-            onClick={o}
-            className="inline-flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-300 mb-3"
-          >
-            <ArrowLeft className="w-3 h-3" /> Pick a different role
-          </button>
-        )}
-        <div className="text-xs text-emerald-400 font-semibold mb-1">{e}</div>
-        <h2 className="text-lg font-bold text-gray-100 mb-1">{t}</h2>
-        {s ? (
-          <Fragment>
-            <p className="text-xs text-gray-500 mb-5">Confirm you are</p>
-            <div className="px-4 py-3 mb-5 bg-emerald-950/40 border border-emerald-800 rounded-sm text-center">
-              <div className="text-lg font-semibold text-emerald-100">{s}</div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => l(null)}
-                className="px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-medium rounded-sm"
-              >
-                Back
-              </button>
-              <button
-                onClick={() => r(s)}
-                autoFocus={true}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-gray-950 text-sm font-medium rounded-sm"
-              >
-                Yes
-              </button>
-            </div>
-          </Fragment>
-        ) : (
-          <Fragment>
-            <p className="text-xs text-gray-500 mb-5">Who are you?</p>
-            <div className={wide ? "grid grid-cols-2 gap-6" : ""}>
-            <div>
-            {wide && <div className="text-xs font-medium text-gray-400 mb-2">Pick your name</div>}
-            <div className="space-y-1.5">
-              {a.length === 0 ? (
-                <div className="text-sm text-gray-400 text-center py-4">
-                  {onAddSelf ? "No names on the list yet. Add yours below." : "No names on the roster yet. Ask your admin to add you."}
-                </div>
-              ) : (
-                a.map((i) => (
-                  <button
-                    onClick={() => l(i)}
-                    className="w-full px-4 py-2.5 bg-gray-800 hover:bg-emerald-900/40 border border-gray-700 hover:border-emerald-700 text-gray-100 text-left rounded-sm transition-colors"
-                    key={i}
-                  >
-                    {i}
-                  </button>
-                ))
-              )}
-            </div>
-            </div>
-            {onAddSelf && (
-              <div className={wide ? "pl-6 border-l border-gray-800" : "mt-4 pt-4 border-t border-gray-800"}>
-                {wide && <div className="text-xs font-medium text-gray-400 mb-2">Not on the list?</div>}
-                {adding || a.length === 0 || wide ? (
-                  <div>
-                    <label className="block text-xs text-gray-400 mb-1.5">{wide ? "Add your name" : "Your name"}</label>
-                    <div className="flex gap-2">
-                      <input
-                        autoFocus={a.length > 0 && !wide}
-                        value={newName}
-                        maxLength={40}
-                        onChange={(ev) => {
-                          setNewName(ev.target.value);
-                          setAddErr("");
-                        }}
-                        onKeyDown={(ev) => ev.key === "Enter" && submitNew()}
-                        placeholder="Alex Tan"
-                        className="flex-1 min-w-0 px-3 py-2 bg-gray-950 border border-gray-800 text-gray-100 placeholder-gray-500 rounded-sm text-base sm:text-sm focus:outline-none focus:border-gray-600"
-                      />
-                      <button
-                        onClick={submitNew}
-                        disabled={addBusy}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-gray-950 text-sm font-medium rounded-sm disabled:opacity-60"
-                      >
-                        {addBusy ? "Adding…" : "Join"}
-                      </button>
-                    </div>
-                    {addErr && <div className="mt-1.5 text-xs text-red-300">{addErr}</div>}
-                    <div className="mt-1.5 text-[11px] text-gray-500">Use the name your team knows you by. It’s added to this session’s list.</div>
-                  </div>
-                ) : (
-                  <button onClick={() => setAdding(true)} className="w-full text-center text-sm text-gray-400 hover:text-gray-100">
-                    Not on the list? Add your name
-                  </button>
-                )}
-              </div>
-            )}
-            </div>
-          </Fragment>
-        )}
-      </div>
-    </div>
-  );
 }
 var TESTER_STATUSES = [
   {
@@ -12405,30 +12276,14 @@ function DevEntry({ sessionId: e }) {
       <Notice variant="error">Session not found. The link may be wrong, or the session was deleted.</Notice>
     );
   }
-  let S = () => navigateTo(sessionUrl(e));
-  if (t === "code") {
+  // Direct developer link: the one-page sign-in with Developer already chosen.
+  if (t === "code" || t === "name") {
     return (
-      <AccessCodeGate
-        label="Developer portal"
-        sessionName={r.name}
-        onSubmit={h}
-        error={i}
-        onBackToPicker={S}
-      />
-    );
-  } else if (t === "name") {
-    return (
-      <NamePicker
-        label="Developer portal"
-        sessionName={r.name}
-        names={r.developers || []}
-        onSelect={b}
-        onAddSelf={async (n) => {
-          let res = await addSelfToRoster(e, "developers", n);
-          o({ ...r, developers: res.list });
-          b(res.name);
-        }}
-        onBackToPicker={S}
+      <OnePageSignIn
+        session={r}
+        sessionId={e}
+        initialRole="dev"
+        onEnter={(role) => (role === "dev" ? window.location.reload() : navigateTo(portalUrl("tester", e)))}
       />
     );
   } else {

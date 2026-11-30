@@ -1,6 +1,7 @@
 // Builds index.html (the whole app in one file) from test-case-collaborator.jsx + shell.html.
 // Run: npm run build
 import { build } from 'esbuild';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 const r = await build({
   entryPoints: ['test-case-collaborator.jsx'], bundle: true, minify: true, format: 'iife',
@@ -10,6 +11,8 @@ const r = await build({
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+// Styles: generated once here (only the classes the app uses), instead of in the browser on every visit.
+const css = execFileSync('npx', ['tailwindcss', '-c', 'tailwind.config.cjs', '-i', 'tailwind.css', '--minify'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const shell = fs.readFileSync('shell.html', 'utf8');
-fs.writeFileSync('index.html', shell.replace('/*__APP_BUNDLE__*/', () => js));
-console.log('Built index.html');
+fs.writeFileSync('index.html', shell.replace('/*__TAILWIND_CSS__*/', () => css.replace(/<\/style/gi, '<\\/style')).replace('/*__APP_BUNDLE__*/', () => js));
+console.log(`Built index.html (styles ${Math.round(css.length / 1024)} KB)`);

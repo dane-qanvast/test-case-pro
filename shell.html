@@ -19,38 +19,6 @@
       document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
     })();
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    // Design tokens. Colour families are remapped so the existing classes pick up the new palette:
-    // gray = neutrals; green/red/orange/yellow = Pass/Fail/Blocked/Needs review;
-    // sky/blue = "fixed, ready to retest"; emerald/indigo/amber/violet (old accents) = neutral highlights.
-    (function () {
-      // Every colour family reads CSS variables (defined below) so the whole app can switch
-      // between dark and light. Families are remapped: gray = neutrals; green/red/orange/yellow =
-      // Pass/Fail/Blocked/Needs review; sky/blue = "fixed, ready to retest"; emerald/indigo =
-      // primary actions; amber/violet/purple/teal = neutral highlights; wip = in progress (orange);
-      // chip = path chips (purple).
-      var fam = function (name) {
-        var o = {};
-        [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].forEach(function (k) { o[k] = 'rgb(var(--' + name + '-' + k + ') / <alpha-value>)'; });
-        return o;
-      };
-      var map = {"gray": "gray", "slate": "gray", "zinc": "gray", "neutral": "gray", "emerald": "pri", "indigo": "pri", "amber": "ink", "violet": "ink", "purple": "ink", "teal": "ink", "green": "pass", "red": "fail", "rose": "fail", "orange": "blocked", "yellow": "review", "sky": "retest", "blue": "retest", "wip": "wip", "chip": "chip"};
-      var colors = {};
-      Object.keys(map).forEach(function (k) { colors[k] = fam(map[k]); });
-      if (window.tailwind) tailwind.config = {
-        future: { hoverOnlyWhenSupported: true },
-        theme: { extend: {
-          fontFamily: {
-            sans: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
-          },
-          borderRadius: { sm: '6px', DEFAULT: '6px', md: '6px' },
-          colors: colors,
-        } },
-      };
-    })();
-  </script>
   <style id="app-base-css">
     /* Theme colours (dark default, light via Options → Appearance). Every Tailwind colour reads these.
        Every colour family is kept to three shades per theme: text, solid (dots, buttons) and deep/pale (borders, tints);
@@ -343,6 +311,8 @@
     }
     @media (prefers-reduced-motion: reduce) { .slide-panel, .slide-panel.slide-panel-leaving { animation: none; } }
   </style>
+  <!-- App styles, generated at build time by Tailwind (see tailwind.config.cjs). -->
+  <style id="tw">/*__TAILWIND_CSS__*/</style>
 </head>
 <body>
   <div id="root"><div class="boot-splash"><div class="boot-spinner"></div></div></div>
