@@ -10490,6 +10490,22 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
   if (f === "__retest") H = H.filter((N) => K.has(N.id));
   if (listGrouped && !sameModuleForAll(r)) H = sortByModuleGroups(H);
   useSidebarArrowNav(H, x, g);
+  // Switching to another tester's tab (with Suggested on): open the first test of their set.
+  let prevViewTab = useRef(viewTab);
+  useEffect(() => {
+    if (prevViewTab.current === viewTab) return;
+    prevViewTab.current = viewTab;
+    if (T === "mine" && H.length) g(H[0].id);
+  }, [viewTab]);
+  // Switching to another tester's tab: their list loads with its first test already open.
+  let firstTabRun = useRef(true);
+  useEffect(() => {
+    if (firstTabRun.current) {
+      firstTabRun.current = false;
+      return;
+    }
+    if (H.length) g(H[0].id);
+  }, [viewTab]);
   let X = P ? s[P.id] : null;
   let ve = r.filter((N) => {
     let G = s[N.id]?.status;
