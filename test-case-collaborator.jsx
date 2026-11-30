@@ -4637,9 +4637,11 @@ function ManagerView({ sessionId, accessKey }) {
   let tabStats = {};
   testers.forEach((n) => {
     let mine = findings.filter((f) => f.tester_name === n);
+    let share = assignedTo(tests, n);
+    let scopeIds = new Set((share.length ? share : tests).map((x) => x.id));
     tabStats[n] = {
-      done: mine.filter((f) => f.status && f.status !== "Not Tested").length,
-      total: tests.length,
+      done: mine.filter((f) => scopeIds.has(f.test_case_id) && f.status && f.status !== "Not Tested").length,
+      total: scopeIds.size,
       issues: mine.filter((f) => isIssueStatus(f.status)).length,
     };
   });
@@ -7678,6 +7680,41 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
     loadWithResults();
   }, [e.id]);
   let canRemove = (field, name) => !!withResults && !withResults[field].has(name);
+  // Tester tabs → people. Tests from a tester tab keep their tab in the ID ("T2 1.01"), so each tab can be
+  // reassigned on its own even after one person has taken two tabs. Other sessions group by assignee.
+  let [assignBusy, setAssignBusy] = useState("");
+  let [assignMsg, setAssignMsg] = useState("");
+  let tabGroups = (() => {
+    let g = {};
+    (activeTests || []).forEach((tc) => {
+      let m = /^T(\d+)\s/.exec(tc.test_id || "");
+      let key = m ? `Tester ${m[1]}` : String(tc.initial_tester || "").trim();
+      if (!key) return;
+      (g[key] ||= { key, tabNo: m ? m[1] : null, count: 0, who: {} }).count++;
+      let w = String(tc.initial_tester || "").trim();
+      g[key].who[w] = (g[key].who[w] || 0) + 1;
+    });
+    return Object.values(g)
+      .map((x) => ({ ...x, assignee: Object.entries(x.who).sort((a2, b2) => b2[1] - a2[1])[0]?.[0] || "" }))
+      .sort((a2, b2) => a2.key.localeCompare(b2.key, undefined, { numeric: true }));
+  })();
+  let reassign = async (grp, name) => {
+    setAssignBusy(grp.key);
+    setAssignMsg("");
+    let q = supabase.from("test_cases").update({ initial_tester: name || null }).eq("session_id", e.id);
+    q = grp.tabNo ? q.like("test_id", `T${grp.tabNo} %`) : q.eq("initial_tester", grp.assignee);
+    let { error } = await q;
+    setAssignBusy("");
+    if (error) return setAssignMsg(error.message || "Couldn’t reassign.");
+    setActiveTests((list) =>
+      (list || []).map((tc) =>
+        (grp.tabNo ? new RegExp(`^T${grp.tabNo}\\s`).test(tc.test_id || "") : String(tc.initial_tester || "").trim() === grp.assignee)
+          ? { ...tc, initial_tester: name || null }
+          : tc,
+      ),
+    );
+    setAssignMsg(`${grp.key}’s ${grp.count} test${grp.count === 1 ? "" : "s"} now go${grp.count === 1 ? "es" : ""} to ${name || "nobody (everyone sees them)"}.`);
+  };
   let removePerson = async () => {
     let { field, name } = removeTarget;
     setRemoveTarget(null);
@@ -8011,6 +8048,42 @@ function SessionEditor({ session: e, onSaved: a, progress = null }) {
         <div className="text-[11px] text-gray-500 leading-relaxed">
           Names with no results yet can be removed with ×; anyone who has logged results stays, so their work isn’t lost. If you switch a code back on, anyone who signed in while it was off is asked for it on their next visit.
         </div>
+        {tabGroups.length > 0 && (
+          <div className="border-t border-gray-800 pt-4">
+            <div className="text-xs font-medium text-gray-400 mb-0.5">Tester tabs</div>
+            <div className="text-[11px] text-gray-500 mb-2 leading-relaxed">
+              Who runs each set of tests. Their set becomes their Suggested list, and their progress counts just those tests. Saves straight away.
+            </div>
+            <div className="border border-gray-800 rounded-sm divide-y divide-gray-800">
+              {tabGroups.map((g) => {
+                let opts = Array.from(new Set([...(e.testers || []), g.assignee].filter(Boolean)));
+                return (
+                  <div key={g.key} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-gray-100">{g.key}</div>
+                      <div className="text-[11px] text-gray-500">{g.count} test{g.count === 1 ? "" : "s"}</div>
+                    </div>
+                    <select
+                      value={g.assignee}
+                      disabled={assignBusy === g.key}
+                      onChange={(ev) => reassign(g, ev.target.value)}
+                      aria-label={`Who runs ${g.key}`}
+                      className="h-8 max-w-[55%] px-2 bg-gray-950 border border-gray-800 rounded-sm text-base sm:text-sm text-gray-100 focus:outline-none focus:border-gray-600"
+                    >
+                      {opts.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                      <option value="">Nobody (everyone sees them)</option>
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+            {assignMsg && <div className="mt-1.5 text-xs text-gray-400">{assignMsg}</div>}
+          </div>
+        )}
       </AdminCard>
       <AdminCard title="Reports" desc="Live, read-only views of every result. Changes here save straight away.">
         <ReportLinkSection session={e} />
@@ -9776,18 +9849,29 @@ var applyFindingEvent = (prev, evt, skip) => {
   if (skip && skip(row)) return prev;
   return { ...prev, [n]: { ...(prev[n] || {}), [row.test_case_id]: evt.new } };
 };
+// Tests assigned to a person (Tester column, or their tester tab); empty when nothing is assigned to them.
+var assignedTo = (testCases, name) => {
+  let k = String(name || "").trim().toLowerCase();
+  return testCases.filter((tc) => String(tc.initial_tester || "").trim().toLowerCase() === k);
+};
+// Progress per tester tab: out of their own share of tests when they have one, else out of all tests.
+// The issues count covers everything they marked.
 var testerTabStats = (names, byTester, testCases) => {
   let o = {};
   names.forEach((n) => {
     let f = byTester[n] || {};
+    let share = assignedTo(testCases, n);
+    let scope = share.length ? share : testCases;
     let done = 0;
     let issues = 0;
-    testCases.forEach((tc) => {
+    scope.forEach((tc) => {
       let st = f[tc.id]?.status || "Not Tested";
       if (st !== "Not Tested") done++;
-      if (isIssueStatus(st)) issues++;
     });
-    o[n] = { done, issues, total: testCases.length };
+    testCases.forEach((tc) => {
+      if (isIssueStatus(f[tc.id]?.status)) issues++;
+    });
+    o[n] = { done, issues, total: scope.length };
   });
   return o;
 };
