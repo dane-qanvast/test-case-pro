@@ -9980,7 +9980,9 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
   let [C, m] = useState(false);
   let [f, w] = useState("All");
   // Everyone runs every test now, so the CSV's tester assignment is an optional "Suggested" filter.
-  let [T, A] = useState("all");
+  // List scope: "mine" = the viewed tester's own set (Suggested), "all" = every test. Starts on Suggested, so each
+  // tester tab shows that tester's tests; sessions without assignments look the same either way.
+  let [T, A] = useState("mine");
   let [j, M] = useState((() => !(typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT)));
   let [listGrouped, setListGrouped] = useListGrouped();
   let devStepNotes = useDevStepNotes(e.id);
