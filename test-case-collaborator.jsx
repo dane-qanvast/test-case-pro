@@ -854,7 +854,15 @@ var HEADER_ALIASES = {
   // Folded into other fields: "Log in as" → Pre-conditions, "Files to use" → Test Data.
   loginAs: ["loginas", "youare", "persona", "loginuser"],
   filesToUse: ["filestouse", "files", "samplefiles", "filesneeded"],
+  // Also folded in (e.g. OpenMaison's round sheets): Device, ⚠ Shared setting and Known issue → Pre-conditions,
+  // Case (which checks a test covers) → Test Data.
+  device: ["device", "devices"],
+  sharedSetting: ["sharedsetting", "sharedsettings", "studiosetting"],
+  knownIssue: ["knownissue", "knownissues"],
+  covers: ["case", "cases", "covers"],
 };
+// Cells that mean "nothing here".
+var blankCell = (v) => !v || /^(none|no|n\/a|na|—|-|–)$/i.test(String(v).trim());
 var resolveColumns = (e) => {
   let t = e.map((r) => String(r ?? "").trim());
   let a = t.map(normalizeHeader);
@@ -896,31 +904,66 @@ var rowsToTestCases = (e, t, a) => {
     .map((d, c) => ({
       position: c,
       rowNum: d.__rowNum,
-      testId: i(d, "testId"),
+      testId: a.idPrefix && i(d, "testId") ? `${a.idPrefix} ${i(d, "testId")}` : i(d, "testId"),
       module: i(d, "module") || a.fallbackModule || "",
       feature: i(d, "feature"),
       title: i(d, "title"),
-      preConditions: [i(d, "loginAs") && `Log in as: ${i(d, "loginAs")}`, i(d, "preConditions")]
+      preConditions: [
+        i(d, "loginAs") && `Log in as: ${i(d, "loginAs")}`,
+        !blankCell(i(d, "device")) && `Device: ${i(d, "device")}`,
+        !blankCell(i(d, "sharedSetting")) && "⚠ Changes a setting the whole studio shares: announce it first, then change it back.",
+        i(d, "preConditions"),
+        !blankCell(i(d, "knownIssue")) && `Known issue: ${i(d, "knownIssue")}`,
+      ]
         .filter(Boolean)
         .join("\n"),
-      testData: [i(d, "testData"), i(d, "filesToUse") && `Files: ${i(d, "filesToUse").replace(/\s*\n\s*/g, ", ")}`]
+      testData: [
+        i(d, "testData"),
+        i(d, "filesToUse") && `Files: ${i(d, "filesToUse").replace(/\s*\n\s*/g, ", ")}`,
+        !blankCell(i(d, "covers")) && `Covers: ${i(d, "covers")}`,
+      ]
         .filter(Boolean)
         .join("\n"),
-      steps: parseSteps(i(d, "steps")),
+      // Tester-tab sheets split a step into parts ("A. …", "B. …"): each part heading becomes its own line.
+      steps: a.tabTester
+        ? parseSteps(i(d, "steps")).flatMap((x) => String(x).split(/\n(?=[A-Z]\.\s)/).map((y) => y.trim()).filter(Boolean))
+        : parseSteps(i(d, "steps")),
       expectedResult: i(d, "expectedResult"),
       downstreamCheck: i(d, "downstreamCheck"),
       edgeCase: i(d, "edgeCase"),
       devBranchName: i(d, "devBranchName"),
-      focus: i(d, "focus"),
+      focus: i(d, "focus") || d.__chapter || "",
       priority: i(d, "priority"),
       initialTester: (() => {
         let p = i(d, "tester");
         if (!p || p === "—") {
-          return "";
+          return a.tabTester || "";
         }
         return l[p] || p;
       })(),
     }));
+  // A tester's own tab: one extra test at the end for anything the steps didn't cover.
+  if (a.tabTester && u.length) {
+    u.push({
+      position: u.length,
+      rowNum: null,
+      testId: `${a.idPrefix} Other`,
+      module: "Other",
+      feature: "",
+      title: "Anything the steps didn’t cover",
+      preConditions:
+        "Something you do today and can’t find in this build, something confusing, a bug outside the steps, or an idea. Add each one as a note: what you did, which screen, and what happened or what you expected. Screenshots help.",
+      testData: "",
+      steps: [],
+      expectedResult: "",
+      downstreamCheck: "",
+      edgeCase: "",
+      devBranchName: "",
+      focus: "Other",
+      priority: "",
+      initialTester: a.tabTester,
+    });
+  }
   if (u.length === 0) {
     return {
       error: "No test case rows found (rows need a Title/Test or Steps value).",
@@ -1081,7 +1124,7 @@ var parseWorkbookFile = async (e) => {
     ];
   }
   let a = t.Workbook?.Sheets || [];
-  return t.SheetNames.map((r) => {
+  let out = t.SheetNames.map((r) => {
     let o = t.Sheets[r];
     let l = a.find((h) => h.name === r)?.Hidden;
     if (!o || !o["!ref"]) {
@@ -1120,8 +1163,22 @@ var parseWorkbookFile = async (e) => {
       });
       return _;
     });
+    // Chapter rows (e.g. "Chapter 2 · Leads — Add, find and work leads…") sit between tests: the tests
+    // below one get "Ch 2 · Leads" as their Focus area, so the Focus filter works as a chapter filter.
+    let chapter = "";
+    p.forEach((row) => {
+      let first = String(row[c.find((x) => x)] ?? "").trim();
+      let m = first.match(/^chapter\s*(\d+)\s*[·:.-]\s*([^—–\n]+)/i);
+      if (m) chapter = `Ch ${m[1]} · ${m[2].trim()}`;
+      row.__chapter = chapter;
+    });
+    // A tab per tester ("UAT · Tester 2"): its tests go to "Tester 2", with IDs like "T2 1.01" so the
+    // step numbers that restart in every tab stay unique.
+    let tm = r.match(/\btester\s*(\d+)\b/i);
     let h = rowsToTestCases(p, c, {
       fallbackModule: r.trim(),
+      tabTester: tm ? `Tester ${tm[1]}` : "",
+      idPrefix: tm ? `T${tm[1]}` : "",
     });
     if (h.error) {
       return {
@@ -1136,7 +1193,25 @@ var parseWorkbookFile = async (e) => {
       defaultOff: !!l || NON_TEST_TAB_NAMES.test(r.trim()),
     };
   });
+  // Sheets with one tab per tester use their own answer legend; add how it maps onto the app's buttons.
+  if (out.some((x) => x.testCases?.some((tc) => /^Tester \d+$/.test(tc.initialTester || "")))) {
+    let rm = out.find((x) => x.readmeText);
+    if (rm) rm.readmeText = rm.readmeText + "\n\n" + TAB_SHEET_ANSWER_GUIDE;
+  }
+  return out;
 };
+var TAB_SHEET_ANSWER_GUIDE = [
+  "# How to answer in this app",
+  "Sign in :: Pick your tab’s slot as your name (Tester 1, Tester 2…). Your tab’s tests are your Suggested list.",
+  "✅ Works :: Pass",
+  "🟡 Works, but… :: Needs review, and say what in your notes",
+  "❌ Doesn’t work :: Fail, and say what you did and what you saw",
+  "🔍 Couldn’t find it :: Fail, and say where you looked",
+  "⏭️ Skipped :: Blocked, and say why",
+  "📌 Known issue :: Needs review, and write “Known issue” in your notes",
+  "Re-tested :: When a fix shows as ready to retest, try again and set Pass or Fail",
+  "Missing or other :: Use the last test in your list, “Anything the steps didn’t cover”",
+].join("\n");
 // Turns a list of dropped files into import "sources" (one per CSV file or spreadsheet tab).
 var parseImportFiles = async (e) => {
   let t = [];
@@ -4472,6 +4547,20 @@ function ManagerView({ sessionId, accessKey }) {
   let [show, setShow] = useState("all");
   let [viewer, setViewer] = useState(null); // { kind: "shots" | "recs", list, idx }
   let [tab, setTab] = useState(""); // which tester's results the table shows (tabs at the bottom, as in the app)
+  // Plain list in sheet order (default), or grouped by module. Remembered on this device.
+  let [ovGrouped, setOvGrouped] = useState(() => {
+    try {
+      return localStorage.getItem("uat-pro-overview-grouped") === "1";
+    } catch {
+      return false;
+    }
+  });
+  let pickGrouped = (v) => {
+    setOvGrouped(v);
+    try {
+      localStorage.setItem("uat-pro-overview-grouped", v ? "1" : "0");
+    } catch {}
+  };
   let load = async () => {
     try {
       let { data: s, error: e1 } = await supabase.from("sessions").select("*").eq("id", sessionId).single();
@@ -4541,7 +4630,7 @@ function ManagerView({ sessionId, accessKey }) {
     let hay = [t.test_id, t.title, t.module, t.feature, ...testers.map((n) => F[t.id]?.[n]?.notes || ""), ...(t.steps || [])].join(" ").toLowerCase();
     return hay.includes(needle);
   });
-  let groups = groupByModule(visible);
+  let groups = ovGrouped ? groupByModule(visible) : [{ module: "", items: visible }];
   let hasResults = (n) => findings.some((f) => f.tester_name === n && ((f.status && f.status !== "Not Tested") || (f.notes || "").trim()));
   // Default tab: the first tester who has logged something.
   let cur = testers.includes(tab) ? tab : testers.find(hasResults) || testers[0] || "";
@@ -4613,6 +4702,16 @@ function ManagerView({ sessionId, accessKey }) {
             <Search className="w-4 h-4" />
             <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Search tests and notes" className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-gray-100 placeholder-gray-500 focus:outline-none" />
           </label>
+          <div className="flex bg-gray-800 p-0.5 rounded-sm text-xs" role="group" aria-label="List order">
+            {[
+              [true, "Grouped by module"],
+              [false, "Sheet order"],
+            ].map(([k, l]) => (
+              <button key={l} onClick={() => pickGrouped(k)} aria-pressed={ovGrouped === k} className={`px-3 h-7 rounded-sm ${ovGrouped === k ? "bg-gray-700 text-gray-100 font-medium" : "text-gray-400 hover:text-gray-200"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
           <span className="text-xs text-gray-500">Showing {visible.length}</span>
         </div>
       </header>
@@ -4668,8 +4767,11 @@ function ManagerView({ sessionId, accessKey }) {
                             >
                               {t.title || "Untitled"}
                             </a>
-                            {(t.feature && t.feature !== "—") || t.focus ? (
-                              <div className="text-[11px] text-gray-500 mt-0.5">{[t.feature !== "—" && t.feature, t.focus].filter(Boolean).join(" · ")}</div>
+                            {/* In sheet order there are no module bands, so the module shows here instead. */}
+                            {(!ovGrouped && t.module) || (t.feature && t.feature !== "—") || t.focus ? (
+                              <div className="text-[11px] text-gray-500 mt-0.5">
+                                {[!ovGrouped && t.module, t.feature !== "—" && t.feature, t.focus].filter(Boolean).join(" · ")}
+                              </div>
                             ) : null}
                           </div>
                         </div>
