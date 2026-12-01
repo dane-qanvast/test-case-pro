@@ -74,11 +74,12 @@ export default async function handler(req, res) {
   }
   if (!session || !session.report_key || session.report_key !== key) return notFound();
 
-  const [tests, findings, marks, stepReplies] = await Promise.all([
+  const [tests, findings, marks, stepReplies, others] = await Promise.all([
     rest(`test_cases?session_id=eq.${sessionId}&select=*&order=position.asc`),
     rest(`findings?session_id=eq.${sessionId}&select=*`),
     rest(`done_marks?session_id=eq.${sessionId}&select=*`),
     optional(`dev_step_notes?session_id=eq.${sessionId}&select=*`),
+    optional(`other_findings?session_id=eq.${sessionId}&select=*&order=created_at.asc`),
   ]);
 
   const testers = Array.isArray(session.testers) ? session.testers : [];
@@ -192,6 +193,27 @@ export default async function handler(req, res) {
     }
   }
 
+  // Other findings: things testers noticed that aren't tied to a test.
+  if (!onlyIssues || others.length) {
+    if (others.length) {
+      const ST = { in_progress: "In progress", fixed: "Fixed (not on the test site yet)", ready: "Ready to retest" };
+      const RT = { fixed_now: "Fixed now", still_wrong: "Still not right" };
+      H(2, `Other findings (${others.length})`);
+      P("Things testers noticed that aren't tied to a test: something they couldn't find, something confusing, a bug outside the steps, or an idea.");
+      others.forEach((o, n) => {
+        H(3, `#${n + 1}: ${o.type || "Finding"}`);
+        P([o.tester_name && `From ${o.tester_name}`, o.created_at && day(o.created_at), has(o.module) && `Module: ${o.module}`, has(o.location) && `Where: ${o.location}`].filter(Boolean).join(" · "));
+        if (has(o.details)) KV("What happened / expected", o.details);
+        const ev = [...(o.screenshots || []).filter((z) => z && (z.annotated_url || z.url)).map((z, i) => LINK(`Fig. ${i + 1} (screenshot)`, z.annotated_url || z.url)), ...(o.recordings || []).filter((r) => r && r.url).map((r, i) => LINK(`Link ${i + 1}`, r.url))];
+        if (ev.length) {
+          blocks.push({ t: "label", text: "Evidence" });
+          UL(ev);
+        }
+        if (o.dev_status || has(o.dev_reply)) KV("Developer", `${o.dev_by || "Developer"}${o.dev_status ? `: ${ST[o.dev_status] || o.dev_status}` : ""}${has(o.dev_reply) ? `. ${o.dev_reply}` : ""}`);
+        if (o.retest) KV("Re-tested", RT[o.retest] || o.retest);
+      });
+    }
+  }
   const inline = (x) => (typeof x === "object" && x ? `[${x.label}](${x.url})` : String(x));
   if (md) {
     const out = blocks

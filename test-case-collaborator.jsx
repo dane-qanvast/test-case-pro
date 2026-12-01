@@ -942,28 +942,6 @@ var rowsToTestCases = (e, t, a) => {
         return l[p] || p;
       })(),
     }));
-  // A tester's own tab: one extra test at the end for anything the steps didn't cover.
-  if (a.tabTester && u.length) {
-    u.push({
-      position: u.length,
-      rowNum: null,
-      testId: `${a.idPrefix} Other`,
-      module: "Other",
-      feature: "",
-      title: "Anything the steps didn’t cover",
-      preConditions:
-        "Something you do today and can’t find in this build, something confusing, a bug outside the steps, or an idea. Add each one as a note: what you did, which screen, and what happened or what you expected. Screenshots help.",
-      testData: "",
-      steps: [],
-      expectedResult: "",
-      downstreamCheck: "",
-      edgeCase: "",
-      devBranchName: "",
-      focus: "Other",
-      priority: "",
-      initialTester: a.tabTester,
-    });
-  }
   if (u.length === 0) {
     return {
       error: "No test case rows found (rows need a Title/Test or Steps value).",
@@ -1008,9 +986,13 @@ var parseCsvFile = (e) =>
           ...p,
           __rowNum: h + 2,
         }));
+        // One CSV per tester ("Tester 2.csv"): its tests go to that tester, like a tester tab in a workbook.
+        let tm = fileBaseName(e.name).match(/\btester\s*(\d+)\b/i);
         t(
           rowsToTestCases(l, o, {
-            fallbackModule: fileBaseName(e.name),
+            fallbackModule: tm ? "" : fileBaseName(e.name),
+            tabTester: tm ? `Tester ${tm[1]}` : "",
+            idPrefix: tm ? `T${tm[1]}` : "",
           }),
         );
       },
@@ -1108,6 +1090,52 @@ var devCodeOn = (s) => s?.developer_code_required !== false;
 var NON_TEST_TAB_NAMES =
   /(start\s*here|summary|overview|read\s*me|instruction|cover|guide|index|dashboard|issue|bug|question|not\s*built|\blog\b|changelog)/i;
 // Returns one entry per tab: { name, testCases, testers, testerColHeader } or { name, skipped }
+// Rows of a "Missing or other" tab (Date, Who, Type, Module, Where, What happened, Screenshot link, Our reply,
+// Status, Re-tested) → other_findings rows. Status and Re-tested map onto the app's own steps.
+var parseOtherFindingsRows = (u) => {
+  let hi = u.slice(0, 25).findIndex((row) => {
+    let n = row.map(normalizeHeader);
+    return n.includes("type") && (n.includes("who") || n.some((x) => x.startsWith("whathappened")));
+  });
+  if (hi < 0) return [];
+  let head = u[hi].map(normalizeHeader);
+  let col = (...keys) => head.findIndex((h) => keys.some((k) => h === k || h.startsWith(k)));
+  let c = {
+    date: col("date"),
+    who: col("who"),
+    type: col("type"),
+    module: col("module"),
+    where: col("where"),
+    what: col("whathappened", "what"),
+    shot: col("screenshot"),
+    reply: col("ourreply", "reply"),
+    status: col("status"),
+    retest: col("retested"),
+  };
+  let v = (row, k) => (c[k] >= 0 ? String(row[c[k]] ?? "").trim() : "");
+  let typeOf = (t) => OTHER_TYPES.find((x) => normalizeHeader(x).startsWith(normalizeHeader(t).slice(0, 6))) || t;
+  let statusOf = (t) => (/^fixing/i.test(t) ? "in_progress" : /re-?test/i.test(t) ? "ready" : /^fixed/i.test(t) ? "fixed" : null);
+  let retestOf = (t) => (/fixed now/i.test(t) ? "fixed_now" : /still/i.test(t) ? "still_wrong" : null);
+  return u
+    .slice(hi + 1)
+    .filter((row) => v(row, "what") || v(row, "where") || v(row, "type"))
+    .map((row) => {
+      let shot = v(row, "shot");
+      let when = Date.parse(v(row, "date"));
+      return {
+        tester_name: v(row, "who") || "Imported",
+        ...(isNaN(when) ? {} : { created_at: new Date(when).toISOString() }),
+        type: v(row, "type") ? typeOf(v(row, "type")) : "",
+        module: v(row, "module"),
+        location: v(row, "where"),
+        details: v(row, "what"),
+        recordings: /^https?:\/\//i.test(shot) ? [{ url: shot }] : [],
+        dev_reply: v(row, "reply"),
+        dev_status: statusOf(v(row, "status")),
+        retest: retestOf(v(row, "retest")),
+      };
+    });
+};
 var parseWorkbookFile = async (e) => {
   let t;
   try {
@@ -1144,6 +1172,10 @@ var parseWorkbookFile = async (e) => {
       let b = resolveColumns(h);
       return b.testId && (b.title || b.steps);
     });
+    // The sheet's "Missing or other" tab: rows become Other findings in the new session.
+    if (d < 0 && /missing\s*(or|&|and)\s*other/i.test(r)) {
+      return { name: r, skipped: "Other findings", otherFindings: parseOtherFindingsRows(u) };
+    }
     if (d < 0) {
       return {
         name: r,
@@ -1210,7 +1242,7 @@ var TAB_SHEET_ANSWER_GUIDE = [
   "⏭️ Skipped :: Blocked, and say why",
   "📌 Known issue :: Needs review, and write “Known issue” in your notes",
   "Re-tested :: When a fix shows as ready to retest, try again and set Pass or Fail",
-  "Missing or other :: Use the last test in your list, “Anything the steps didn’t cover”",
+  "Missing or other :: Use the Other findings tab, at the far right of the tester tabs",
 ].join("\n");
 // Turns a list of dropped files into import "sources" (one per CSV file or spreadsheet tab).
 var parseImportFiles = async (e) => {
@@ -4011,9 +4043,8 @@ ${CSV_GENERATION_PROMPT}`);
           )}
         </div>
         <div className="text-xs text-gray-500 text-center mb-4">
-          Expected columns: ID, Module, Feature, Title, Tester [...], Pre-conditions, Test Data, Steps,
-          Expected Result, Downstream Check, Edge Case, Pass/Fail, Tester Notes, Bug Severity, Other
-          Observations
+          Columns: ID, Title and Steps are required. Optional: Module, Feature, Tester [...], Priority, Focus, Log in as,
+          Device, Pre-conditions, Test Data, Files to use, Expected Result, Downstream Check, Edge Case, Known issue
         </div>
         <div className="text-center mb-4">
           <button
@@ -4547,6 +4578,10 @@ function ManagerView({ sessionId, accessKey }) {
   let [show, setShow] = useState("all");
   let [viewer, setViewer] = useState(null); // { kind: "shots" | "recs", list, idx }
   let [tab, setTab] = useState(""); // which tester's results the table shows (tabs at the bottom, as in the app)
+  // Other findings (not tied to a test): the fixed last tab, read-only here.
+  let other = useOtherFindings(sessionId);
+  let [otherOpen, setOtherOpen] = useState(false);
+  let ovPhone = useIsMobile(640);
   // Plain list in sheet order (default), or grouped by module. Remembered on this device.
   let [ovGrouped, setOvGrouped] = useState(() => {
     try {
@@ -4717,7 +4752,10 @@ function ManagerView({ sessionId, accessKey }) {
           <span className="text-xs text-gray-500">Showing {visible.length}</span>
         </div>
       </header>
-      {/* Only the table scrolls, so its header row and the Test column stay in view, like a sheet. */}
+      {otherOpen ? (
+        <OtherFindingsView other={other} sessionId={sessionId} me="" role="view" modules={Array.from(new Set(tests.map((x) => x.module).filter(Boolean)))} phone={ovPhone} />
+      ) : (
+      /* Only the table scrolls, so its header row and the Test column stay in view, like a sheet. */
       <div className="flex-1 min-h-0 overflow-auto">
         <table className="border-separate border-spacing-0 min-w-full">
           <thead className="sticky top-0 z-20">
@@ -4864,7 +4902,19 @@ function ManagerView({ sessionId, accessKey }) {
           </tbody>
         </table>
       </div>
-      {testers.length > 0 && <TesterTabBar names={testers} active={cur} onSelect={setTab} stats={tabStats} />}
+      )}
+      {testers.length > 0 && (
+        <TesterTabBar
+          names={testers}
+          active={cur}
+          onSelect={(n) => {
+            setOtherOpen(false);
+            setTab(n);
+          }}
+          stats={tabStats}
+          extra={{ active: otherOpen, count: other.rows.length, onClick: () => setOtherOpen(true) }}
+        />
+      )}
       {viewer && viewer.kind === "shots" && <ScreenshotLightbox screenshots={viewer.list} startIdx={viewer.idx} onClose={() => setViewer(null)} />}
       {viewer && viewer.kind === "recs" && <RecordingPlayer recordings={viewer.list} startIdx={viewer.idx} onClose={() => setViewer(null)} />}
     </div>
@@ -6040,7 +6090,7 @@ function PhoneTesterSheet({ open, onClose, names, active, me, stats, onSelect })
   );
 }
 // Phone: the More sheet (Pings, Read me, Sample files, About, Test Overview, Options).
-function PhoneMoreSheet({ open, onClose, attention, hasReadme, hasFiles, overviewUrl, onOpen, onOptions }) {
+function PhoneMoreSheet({ open, onClose, attention, hasReadme, hasFiles, overviewUrl, onOpen, onOptions, onOther = null, otherCount = 0 }) {
   let tile = "relative flex flex-col items-center justify-center gap-1.5 h-20 rounded-sm border border-gray-800 text-[13px] text-gray-200 active:bg-gray-800";
   let dot = <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-gray-100" />;
   let go = (k) => {
@@ -6069,6 +6119,19 @@ function PhoneMoreSheet({ open, onClose, attention, hasReadme, hasFiles, overvie
             <Paperclip className="w-5 h-5" />
             Sample files
             {attention.files && <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500" />}
+          </button>
+        )}
+        {onOther && (
+          <button
+            className={tile}
+            onClick={() => {
+              onClose();
+              onOther();
+            }}
+          >
+            <FileText className="w-5 h-5" />
+            Other findings
+            {otherCount > 0 && <span className="absolute top-1.5 right-2 text-[11px] text-gray-400 tabular-nums">{otherCount}</span>}
           </button>
         )}
         <button className={tile} onClick={() => go("about")}>
@@ -8584,6 +8647,12 @@ function CreateSessionWizard({ onCancel: e, onCreated: t }) {
       if (de) {
         throw de;
       }
+      // Rows from the sheet's "Missing or other" tab, if it had any (needs add-other-findings.sql).
+      let ofRows = Q.flatMap((N) => N.otherFindings || []).map((N) => ({ ...N, session_id: P.id }));
+      if (ofRows.length) {
+        let { error: ofErr } = await supabase.from("other_findings").insert(ofRows);
+        if (ofErr) console.warn("Other findings weren’t imported (run add-other-findings.sql first):", ofErr.message);
+      }
       t(P);
     } catch (P) {
       console.error("Create session failed:", P);
@@ -9756,48 +9825,53 @@ var severityRank = (e) => {
   let t = getSeverity(e);
   return t ? SEVERITIES.indexOf(t) : 99;
 };
-var PRO_CSV_PROMPT = `You are generating a User Acceptance Testing (UAT) test plan as a CSV that will be uploaded into a UAT collaboration tool.
+var PRO_CSV_PROMPT = `You are writing a User Acceptance Testing (UAT) test plan as CSV, to be uploaded into a UAT collaboration app. Testers record their results, notes and screenshots in the app, so the CSV holds only the tests.
 
-Fill these placeholders with your project context first, then proceed:
-- Product or feature scope: [describe the product or what's being tested]
-- Modules to cover: [list modules, e.g. "Escalations, Leads, Projects"]
-- Testers (2\u20135 names): [e.g. "Alice, Bob, Carol"]
-- Target test count: [approximate, e.g. "around 50"]
+Fill in the project details first:
+- What's being tested: [product, release or feature scope]
+- Modules to cover: [e.g. "Leads, Quotes, Projects"]
+- Testers: [names, e.g. "Alice, Bob, Carol"] or [a number of tester slots, e.g. "4 testers"]
+- How to split the work: [A] one CSV with a Tester column, or [B] one CSV per tester
+- Target size: [e.g. "around 50 tests" or "80 to 110 tests per tester"]
+- Test site address (optional): [e.g. https://staging.example.com]
 
-Output a CSV with exactly these 15 columns in this exact order and header text:
+Layout A: one CSV, with the Tester column saying who runs each test.
+Layout B: one CSV per tester, named "Tester 1.csv", "Tester 2.csv" and so on, each holding only that tester's tests. Leave out the Tester column. The app assigns each file to its tester and adds "T1", "T2"… to the IDs, so IDs may restart in every file.
 
-1. ID \u2014 short identifier like T1-E01, T1-L02. A project prefix + a short area code + a number that increments within each module.
-2. Module \u2014 top-level area being tested (must match one of the modules above).
-3. Feature \u2014 sub-area within the module (e.g. "Create ticket", "Status lifecycle").
-4. Title \u2014 concise description. Include the URL/route when the test starts from a specific page, e.g. "Create escalation via /escalations/new". Leading-slash paths render as clickable links in the tool.
-5. Tester [1 - <name>, 2 - <name>, ...] \u2014 header in this EXACT format using the tester names above. Cell value is a single digit (1, 2, 3...) assigning that tester. Distribute work roughly evenly.
-6. Pre-conditions \u2014 what state must exist before this test runs, or "\u2014" if none.
-7. Test Data \u2014 concrete values formatted as a key: value list separated by newlines, e.g. "Subject: Foo\\nPriority: Medium". Use "\u2014" if none.
-8. Steps \u2014 numbered list, one step per line: "1. Do X.\\n2. Do Y.\\n3. Verify Z."
-9. Expected Result \u2014 what should happen when the feature works correctly.
-10. Downstream Check \u2014 secondary verification (related page, related record), or "\u2014" if none.
-11. Edge Case \u2014 edge case to flag during this test, or "\u2014" if none.
-12. Pass/Fail \u2014 leave EMPTY. Testers fill this in.
-13. Tester Notes \u2014 leave EMPTY.
-14. Bug Severity (P0/ P1 / P2) \u2014 leave EMPTY.
-15. Other Observations \u2014 leave EMPTY.
+Columns, with this exact header text. Only ID, Title and Steps are required; include the others when you have something to put in them, and leave a cell empty when nothing applies.
+- ID: short and unique (within the file), e.g. LD-01, LD-02, QT-01.
+- Module: top-level area, one of the modules above.
+- Feature: sub-area within the module, e.g. "Create lead", "Status changes".
+- Title: what the tester tries, in a few words. Mention the page's path when a test starts on a specific page, e.g. "Create a lead from /leads/new". Paths starting with "/" become clickable links in the app.
+- Tester [1 - Alice, 2 - Bob, 3 - Carol]: Layout A only. Use this exact header format with the real names; each cell is the tester's number. Spread the work evenly.
+- Priority: P0 (must work), P1 (important) or P2 (nice to have).
+- Focus: a theme testers can filter by, e.g. "Happy path", "Errors", "Permissions", or a chapter like "Ch 2 · Leads".
+- Log in as: the role or account to use, e.g. "Owner", "Designer A, then Owner".
+- Device: e.g. "desk", "phone 390", "tablet".
+- Pre-conditions: what must already be true before starting.
+- Test Data: values to use, one "Key: value" per line, e.g. "Client: Tan Residence" then "Budget: 30000".
+- Files to use: sample files the test needs, one per line (upload them as the session's sample files).
+- Steps: numbered, one step per line: "1. Open /leads." "2. Click New lead." "3. Fill in the name and save."
+- Expected Result: what the tester should see when it works. When there are several separate things to check, write each on its own line starting with "[ ] " so testers can tick them off one by one.
+- Downstream Check: a follow-on effect to verify elsewhere, e.g. "The lead appears on the dashboard".
+- Edge Case: an unusual case to try during this test.
+- Known issue: a problem that's already known, so testers don't report it again.
 
-Output format rules:
+Rules:
 - One header row, then one row per test.
-- Quote any cell that contains a comma, newline, or double quote.
-- Inside quoted cells use REAL newlines for line breaks (not the literal text "\\n").
-- Use the em dash "\u2014" for cells where no value applies.
-- Cover happy paths first, then error paths, then edge cases.
-- Aim for atomic checks \u2014 one row = one verification.
-- Reference real URL paths/routes from the product where applicable.
-- Output the CSV only \u2014 no markdown code fences, no commentary before or after.
+- Put quotes around any cell that contains a comma, a line break or a double quote. Use real line breaks inside quoted cells, not the characters \\n.
+- One row checks one thing. Order tests as a tester would run them: setup first, then the happy path, then errors and edge cases.
+- Use the product's real page paths, buttons and labels.
+- Don't add result columns (Pass/Fail, notes, severity) or a sheet for "other" feedback: testers record those in the app.
+- Output only the CSV (for Layout B, each file under a line giving its file name), with no code fences or commentary.
 
-Reference row (shows the expected shape \u2014 replace with your own content):
-T1-E01,Escalations,Create ticket,Create escalation via /escalations/new,1,On /escalations page,"Subject: Test escalation
-Priority: Medium
-Category: Timeline","1. /escalations \u2192 'New Ticket'.
-2. Fill required fields.
-3. Save.","Ticket created with auto-generated ticket_id (T-YYYY-NNNNNN). Toast confirms.","Verify the ticket_id format follows T-2026-NNNNNN.","\u2014",,,,`;
+Example (Layout A):
+ID,Module,Feature,Title,"Tester [1 - Alice, 2 - Bob]",Priority,Log in as,Pre-conditions,Test Data,Steps,Expected Result
+LD-01,Leads,Create lead,Create a lead from /leads/new,1,P0,Owner,At least one designer exists,"Name: Tan Residence
+Phone: 8123 4567","1. Open /leads/new.
+2. Fill in the name and phone.
+3. Save.","[ ] The lead opens with status New
+[ ] It appears at the top of /leads"`;
 var REGRESSION_STATUSES = ["Fail", "Blocked", "Needs Review"];
 var priorityBadgeClass = (e) => {
   switch (e) {
@@ -9891,7 +9965,469 @@ var findingsSchemaReady = async () => {
 var SCHEMA_UPDATE_MESSAGE =
   "This session needs a one-time database update before anyone can keep testing. Ask the admin to run the latest SQL update in Supabase, then reload this page.";
 // Spreadsheet-style tabs along the bottom of the tester and dev portals, one per tester.
-function TesterTabBar({ names, active, onSelect, me, stats, lockOthers = false, overviewUrl = undefined }) {
+// ---- Other findings: things testers notice that aren't tied to a test (the sheet's "Missing or other") ----
+// One row per finding, oldest first, like a sheet. Testers add and edit their own rows and see everyone's;
+// developers reply and set a status. Stored in the other_findings table (see add-other-findings.sql).
+var OTHER_TYPES = ["I did this before and can’t find it", "Confusing", "Bug (not in the steps)", "Idea"];
+var OTHER_STATUS = [
+  ["", "—"],
+  ["in_progress", "In progress"],
+  ["fixed", "Fixed"],
+  ["ready", "Ready to retest"],
+];
+var OTHER_RETEST = [
+  ["", "—"],
+  ["fixed_now", "Fixed now"],
+  ["still_wrong", "Still not right"],
+];
+var OTHER_SETUP_SQL = "Run add-other-findings.sql in the Supabase SQL Editor (one time).";
+function useOtherFindings(sessionId) {
+  let [rows, setRows] = useState([]);
+  let [ok, setOk] = useState(null); // null = loading, false = table missing
+  let timers = useRef({});
+  let pending = useRef({});
+  let [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!supabase || !sessionId) return;
+    let live = true;
+    supabase
+      .from("other_findings")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true })
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) {
+          console.warn("Other findings unavailable (run add-other-findings.sql):", error.message);
+          setOk(false);
+          return;
+        }
+        setOk(true);
+        setRows(data || []);
+      });
+    let ch = supabase
+      .channel(`other-findings-${sessionId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "other_findings", filter: `session_id=eq.${sessionId}` }, (pl) => {
+        setRows((rs) => {
+          if (pl.eventType === "DELETE") return rs.filter((r) => r.id !== pl.old?.id);
+          let n = pl.new;
+          // Keep my own unsaved typing if a change of mine is still on its way.
+          if (pending.current[n.id]) n = { ...n, ...pending.current[n.id] };
+          let i = rs.findIndex((r) => r.id === n.id);
+          if (i < 0) return [...rs, n].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+          let next = rs.slice();
+          next[i] = { ...rs[i], ...n };
+          return next;
+        });
+      })
+      .subscribe();
+    return () => {
+      live = false;
+      supabase.removeChannel(ch);
+    };
+  }, [sessionId]);
+  let add = async (me) => {
+    let { data, error } = await supabase.from("other_findings").insert({ session_id: sessionId, tester_name: me }).select().single();
+    if (error) throw error;
+    setRows((rs) => (rs.some((r) => r.id === data.id) ? rs : [...rs, data]));
+    return data;
+  };
+  let update = (id, patch) => {
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    pending.current[id] = { ...(pending.current[id] || {}), ...patch };
+    setSaving(true);
+    clearTimeout(timers.current[id]);
+    timers.current[id] = setTimeout(async () => {
+      let p = pending.current[id];
+      delete pending.current[id];
+      let { error } = await supabase.from("other_findings").update({ ...p, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) console.error("Saving the finding failed:", error);
+      if (!Object.keys(pending.current).length) setSaving(false);
+    }, 600);
+  };
+  let remove = async (row) => {
+    let paths = (row.screenshots || []).flatMap((z) => [z.path, z.annotated_path]).filter(Boolean);
+    setRows((rs) => rs.filter((r) => r.id !== row.id));
+    await supabase.from("other_findings").delete().eq("id", row.id);
+    if (paths.length) supabase.storage.from("screenshots").remove(paths).catch(() => {});
+  };
+  return { rows, ok, add, update, remove, saving };
+}
+// Upload images for a finding; returns screenshot entries like the tests use ({ url, path, name }).
+var uploadOtherShots = async (sessionId, rowId, files) => {
+  let out = [];
+  for (let f of files) {
+    if (!/^image\//.test(f.type || "")) continue;
+    if (f.size > 10 * 1024 * 1024) continue;
+    let safe = String(f.name || "screenshot.png").replace(/[^\w.-]+/g, "-").slice(-60);
+    let path = `${sessionId}/other/${rowId}/${Date.now()}-${safe}`;
+    let { error } = await supabase.storage.from("screenshots").upload(path, f, { contentType: f.type || "image/png" });
+    if (error) {
+      console.error("Screenshot upload failed:", error);
+      continue;
+    }
+    let {
+      data: { publicUrl },
+    } = supabase.storage.from("screenshots").getPublicUrl(path);
+    out.push({ url: publicUrl, path, name: f.name || "screenshot.png", annotations: [] });
+  }
+  return out;
+};
+var otherDate = (t) => (t ? new Date(t).toLocaleDateString([], { day: "numeric", month: "short" }) : "");
+var OTHER_STATUS_CLS = { in_progress: "text-wip-300", fixed: "text-sky-300", ready: "text-sky-200 font-medium" };
+function OtherFindingsView({ other, sessionId, me, role, modules = [], phone = false }) {
+  // role: "tester" (add / edit own rows), "dev" (reply + status), "view" (read-only, e.g. Test Overview)
+  let [who, setWho] = useState("all");
+  let [type, setType] = useState("");
+  let [viewer, setViewer] = useState(null); // { rowId, kind, idx }
+  let [confirmDel, setConfirmDel] = useState(null);
+  let [busy, setBusy] = useState("");
+  let [linkFor, setLinkFor] = useState(null);
+  let [linkText, setLinkText] = useState("");
+  let bottomRef = useRef(null);
+  if (other.ok === null) return <div className="flex-1 flex items-center justify-center text-sm text-gray-500">Loading…</div>;
+  if (other.ok === false)
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="max-w-sm text-center text-sm text-gray-400">
+          <div className="text-gray-100 font-semibold mb-1">Other findings needs a one-time setup</div>
+          {OTHER_SETUP_SQL}
+        </div>
+      </div>
+    );
+  let rows = other.rows.filter((r) => (who === "mine" ? r.tester_name === me : true) && (!type || r.type === type));
+  let mineEditable = (r) => role === "tester" && r.tester_name === me;
+  let isDev = role === "dev";
+  let addRow = async () => {
+    setBusy("add");
+    try {
+      await other.add(me);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }), 50);
+    } catch (err) {
+      alert(err.message || "Couldn’t add a finding.");
+    }
+    setBusy("");
+  };
+  let addShots = async (r, files) => {
+    setBusy(r.id);
+    let got = await uploadOtherShots(sessionId, r.id, Array.from(files || []));
+    setBusy("");
+    if (got.length) other.update(r.id, { screenshots: [...(r.screenshots || []), ...got] });
+  };
+  let addLink = (r) => {
+    let v = linkText.trim();
+    if (!v) return setLinkFor(null);
+    if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+    other.update(r.id, { recordings: [...(r.recordings || []), { url: v }] });
+    setLinkFor(null);
+    setLinkText("");
+  };
+  let viewerRow = viewer && other.rows.find((x) => x.id === viewer.rowId);
+  let inp = "w-full bg-gray-950 border border-gray-800 rounded-sm px-2 py-1.5 text-base sm:text-[13px] text-gray-100 placeholder-gray-500 focus:outline-none focus:border-gray-600 disabled:bg-transparent disabled:border-transparent disabled:px-0 disabled:text-gray-200";
+  let sel = "w-full h-8 bg-gray-950 border border-gray-800 rounded-sm px-2 text-base sm:text-[13px] text-gray-100 focus:outline-none focus:border-gray-600";
+  let text = (v) => <span className="whitespace-pre-wrap text-[13px] text-gray-200">{v ? normalizePath(v) : <span className="text-gray-600">—</span>}</span>;
+  let cells = (r) => {
+    let mine = mineEditable(r);
+    let st = r.dev_status || "";
+    return {
+      date: <span className="text-xs text-gray-400 whitespace-nowrap">{otherDate(r.created_at)}</span>,
+      who: <span className="text-[13px] text-gray-200 whitespace-nowrap">{r.tester_name}</span>,
+      type: mine ? (
+        <select className={sel} value={r.type || ""} onChange={(ev) => other.update(r.id, { type: ev.target.value })} aria-label="Type">
+          <option value="">Pick a type</option>
+          {OTHER_TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      ) : (
+        text(r.type)
+      ),
+      module: mine ? (
+        <select className={sel} value={r.module || ""} onChange={(ev) => other.update(r.id, { module: ev.target.value })} aria-label="Module">
+          <option value="">—</option>
+          {Array.from(new Set([...modules, r.module].filter(Boolean))).map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      ) : (
+        text(r.module)
+      ),
+      where: mine ? (
+        <input className={inp} value={r.location || ""} placeholder="Which screen" onChange={(ev) => other.update(r.id, { location: ev.target.value })} aria-label="Where" />
+      ) : (
+        text(r.location)
+      ),
+      details: mine ? (
+        <textarea
+          className={`${inp} resize-y`}
+          rows={2}
+          value={r.details || ""}
+          placeholder="What happened, and what you expected. Paste screenshots here too."
+          onChange={(ev) => other.update(r.id, { details: prettyArrows(ev.target.value) })}
+          onPaste={(ev) => {
+            let files = Array.from(ev.clipboardData?.files || []).filter((f) => /^image\//.test(f.type));
+            if (files.length) {
+              ev.preventDefault();
+              addShots(r, files);
+            }
+          }}
+          aria-label="What happened"
+        />
+      ) : (
+        text(r.details)
+      ),
+      evidence: (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(r.screenshots || []).map((z, i) => (
+            <button key={z.path || i} onClick={() => setViewer({ rowId: r.id, kind: "shots", idx: i })} className="w-10 h-10 rounded-sm overflow-hidden border border-gray-700 bg-gray-950" title={`Fig. ${i + 1}`}>
+              <img src={z.url} alt="" loading="lazy" className="w-full h-full object-cover" />
+            </button>
+          ))}
+          {(r.recordings || []).map((z, i) => (
+            <button key={i} onClick={() => setViewer({ rowId: r.id, kind: "recs", idx: i })} className="h-10 px-2 inline-flex items-center gap-1 rounded-sm border border-gray-700 text-[11px] text-gray-300 hover:border-gray-500">
+              <Play className="w-3 h-3" /> Link {i + 1}
+            </button>
+          ))}
+          {mine && (
+            <Fragment>
+              <label className={`h-10 px-2 inline-flex items-center gap-1 rounded-sm border border-dashed border-gray-700 text-[11px] text-gray-400 hover:text-gray-100 cursor-pointer ${busy === r.id ? "opacity-60" : ""}`}>
+                <ImageIcon className="w-3.5 h-3.5" /> {busy === r.id ? "Uploading…" : "Image"}
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(ev) => addShots(r, ev.target.files)} />
+              </label>
+              {linkFor === r.id ? (
+                <input
+                  autoFocus
+                  value={linkText}
+                  onChange={(ev) => setLinkText(ev.target.value)}
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter") addLink(r);
+                    if (ev.key === "Escape") setLinkFor(null);
+                  }}
+                  onBlur={() => addLink(r)}
+                  placeholder="Paste a Drive, Loom or YouTube link"
+                  className={`${inp} w-56`}
+                />
+              ) : (
+                <button onClick={() => setLinkFor(r.id)} className="h-10 px-2 inline-flex items-center gap-1 rounded-sm border border-dashed border-gray-700 text-[11px] text-gray-400 hover:text-gray-100">
+                  <Link className="w-3.5 h-3.5" /> Link
+                </button>
+              )}
+            </Fragment>
+          )}
+          {!mine && !(r.screenshots || []).length && !(r.recordings || []).length && <span className="text-gray-600">—</span>}
+        </div>
+      ),
+      reply: isDev ? (
+        <textarea className={`${inp} resize-y`} rows={2} value={r.dev_reply || ""} placeholder="Reply to the tester" onChange={(ev) => other.update(r.id, { dev_reply: ev.target.value, dev_by: me })} aria-label="Developer reply" />
+      ) : (
+        <div>
+          {text(r.dev_reply)}
+          {r.dev_reply && r.dev_by && <div className="text-[11px] text-gray-500">{r.dev_by}</div>}
+        </div>
+      ),
+      status: isDev ? (
+        <select className={sel} value={st} onChange={(ev) => other.update(r.id, { dev_status: ev.target.value || null, dev_by: me })} aria-label="Status">
+          {OTHER_STATUS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className={`text-[13px] whitespace-nowrap ${OTHER_STATUS_CLS[st] || "text-gray-600"}`}>{(OTHER_STATUS.find(([k]) => k === st) || OTHER_STATUS[0])[1]}</span>
+      ),
+      retest:
+        mine && (st === "ready" || r.retest) ? (
+          <select className={sel} value={r.retest || ""} onChange={(ev) => other.update(r.id, { retest: ev.target.value || null })} aria-label="Re-tested">
+            {OTHER_RETEST.map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className={`text-[13px] whitespace-nowrap ${r.retest === "fixed_now" ? "text-green-400" : r.retest === "still_wrong" ? "text-red-400" : "text-gray-600"}`}>
+            {(OTHER_RETEST.find(([k]) => k === (r.retest || "")) || OTHER_RETEST[0])[1]}
+          </span>
+        ),
+      del: mine ? (
+        <button onClick={() => setConfirmDel(r)} className="p-1.5 text-gray-500 hover:text-red-300" aria-label="Delete this finding" title="Delete this finding">
+          <Trash2 className="w-4 h-4" />
+        </button>
+      ) : null,
+    };
+  };
+  let header = (
+    <div className="flex-shrink-0 px-4 sm:px-6 pt-4 pb-3 border-b border-gray-800 bg-gray-900">
+      <div className="flex items-start gap-3 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <h2 className="text-lg font-semibold text-gray-100">Other findings</h2>
+          <div className="text-xs text-gray-500">
+            Anything the tests didn’t cover: something you can’t find, something confusing, a bug outside the steps, or an idea.
+            {role !== "view" && <span className="ml-2 inline-flex align-middle"><SaveIndicator saving={other.saving} /></span>}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2 flex-wrap">
+        <div className="flex bg-gray-800 p-0.5 rounded-sm text-xs" role="group" aria-label="Whose findings">
+          {[
+            ["all", `Everyone ${other.rows.length}`],
+            ["mine", `Just mine ${other.rows.filter((r) => r.tester_name === me).length}`],
+          ].map(([k, l]) =>
+            role === "view" && k === "mine" ? null : (
+              <button key={k} onClick={() => setWho(k)} aria-pressed={who === k} className={`px-3 h-7 rounded-sm ${who === k ? "bg-gray-700 text-gray-100 font-medium" : "text-gray-400 hover:text-gray-200"}`}>
+                {l}
+              </button>
+            ),
+          )}
+        </div>
+        <select value={type} onChange={(ev) => setType(ev.target.value)} className="h-8 px-2 bg-gray-950 border border-gray-800 rounded-sm text-base sm:text-xs text-gray-300" aria-label="Type">
+          <option value="">All types</option>
+          {OTHER_TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+  let addBtn =
+    role === "tester" ? (
+      <button
+        onClick={addRow}
+        disabled={busy === "add"}
+        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-sm border border-dashed border-gray-700 text-sm text-gray-300 hover:text-gray-100 hover:border-gray-500 disabled:opacity-60"
+      >
+        <Plus className="w-4 h-4" /> {busy === "add" ? "Adding…" : "Add a finding"}
+      </button>
+    ) : null;
+  let cols = [
+    ["#", 44],
+    ["Date", 76],
+    ["Who", 120],
+    ["Type", 210],
+    ["Module", 150],
+    ["Where (which screen)", 190],
+    ["What happened / what you expected", 340],
+    ["Screenshots and links", 230],
+    ["Developer reply", 280],
+    ["Status", 150],
+    ["Re-tested", 150],
+    ["", 48],
+  ];
+  let tableW = cols.reduce((a2, c2) => a2 + c2[1], 0);
+  let keys = ["date", "who", "type", "module", "where", "details", "evidence", "reply", "status", "retest", "del"];
+  return (
+    <div className="flex-1 min-h-0 flex flex-col bg-gray-950">
+      {header}
+      <div className="flex-1 min-h-0 overflow-auto">
+        {rows.length === 0 && (
+          <div className="px-6 py-10 text-center text-sm text-gray-500">
+            {other.rows.length ? "No findings match the filters." : role === "tester" ? "Nothing here yet. Add the first finding." : "No other findings yet."}
+          </div>
+        )}
+        {phone ? (
+          <div className="p-3 space-y-3">
+            {rows.map((r, n) => {
+              let c = cells(r);
+              let f = (label, el) => (
+                <div>
+                  <div className="text-[11px] text-gray-500 mb-0.5">{label}</div>
+                  {el}
+                </div>
+              );
+              return (
+                <div key={r.id} className="border border-gray-800 rounded-sm bg-gray-900 p-3 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs text-gray-400">
+                    <span className="font-mono">#{other.rows.indexOf(r) + 1}</span>
+                    {c.who}
+                    <span>· {otherDate(r.created_at)}</span>
+                    <span className="flex-1" />
+                    {c.del}
+                  </div>
+                  {f("Type", c.type)}
+                  {f("Module", c.module)}
+                  {f("Where (which screen)", c.where)}
+                  {f("What happened / what you expected", c.details)}
+                  {f("Screenshots and links", c.evidence)}
+                  {f("Developer reply", c.reply)}
+                  <div className="grid grid-cols-2 gap-2">
+                    {f("Status", c.status)}
+                    {f("Re-tested", c.retest)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          rows.length > 0 && (
+            <table className="border-separate border-spacing-0 table-fixed" style={{ width: tableW }}>
+              <colgroup>
+                {cols.map(([, w], i) => (
+                  <col key={i} style={{ width: w }} />
+                ))}
+              </colgroup>
+              <thead className="sticky top-0 z-10">
+                <tr>
+                  {cols.map(([l], i) => (
+                    <th key={i} className="px-3 py-2 text-left text-xs font-medium text-gray-400 whitespace-nowrap bg-gray-900 border-b border-r border-gray-800">
+                      {l}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  let c = cells(r);
+                  return (
+                    <tr key={r.id} className="align-top">
+                      <td className="px-3 py-2 border-b border-r border-gray-800 font-mono text-[11px] text-gray-500">{other.rows.indexOf(r) + 1}</td>
+                      {keys.map((k) => (
+                        <td key={k} className="px-3 py-2 border-b border-r border-gray-800">
+                          {c[k]}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )
+        )}
+        {addBtn && (
+          <div ref={bottomRef} className="px-4 sm:px-6 py-3">
+            {addBtn}
+          </div>
+        )}
+      </div>
+      {viewer && viewerRow && viewer.kind === "shots" && (
+        <ScreenshotLightbox
+          screenshots={viewerRow.screenshots || []}
+          startIdx={viewer.idx}
+          onClose={() => setViewer(null)}
+          editable={mineEditable(viewerRow)}
+          onAnnotationsChange={(i, ann) =>
+            other.update(viewerRow.id, { screenshots: (viewerRow.screenshots || []).map((z, k) => (k === i ? { ...z, annotations: ann } : z)) })
+          }
+        />
+      )}
+      {viewer && viewerRow && viewer.kind === "recs" && <RecordingPlayer recordings={viewerRow.recordings || []} startIdx={viewer.idx} onClose={() => setViewer(null)} />}
+      {confirmDel && (
+        <ConfirmDialog
+          title="Delete this finding?"
+          message="The finding, its screenshots and any developer reply are removed for everyone."
+          confirmLabel="Delete"
+          danger={true}
+          onConfirm={() => {
+            other.remove(confirmDel);
+            setConfirmDel(null);
+          }}
+          onCancel={() => setConfirmDel(null)}
+        />
+      )}
+    </div>
+  );
+}
+function TesterTabBar({ names, active, onSelect, me, stats, lockOthers = false, overviewUrl = undefined, extra = null }) {
   let refs = useRef({});
   useEffect(() => {
     let el = refs.current[active];
@@ -9920,7 +10456,7 @@ function TesterTabBar({ names, active, onSelect, me, stats, lockOthers = false, 
       </div>
       <div role="tablist" aria-label="Testers" onKeyDown={onKeyDown} className="flex-1 min-w-0 flex items-stretch overflow-x-auto">
         {names.map((n) => {
-          let on = n === active;
+          let on = n === active && !extra?.active;
           let st = stats[n] || { done: 0, total: 0, issues: 0 };
           let isMe = me && n === me;
           let ro = lockOthers && !isMe;
@@ -9956,6 +10492,20 @@ function TesterTabBar({ names, active, onSelect, me, stats, lockOthers = false, 
           );
         })}
       </div>
+      {/* Fixed last tab: Other findings (not tied to a test). */}
+      {extra && (
+        <button
+          onClick={extra.onClick}
+          aria-pressed={extra.active}
+          className={`relative flex-shrink-0 flex items-center gap-1.5 px-3.5 -mt-px whitespace-nowrap border-l border-gray-800 border-t-2 transition-colors ${
+            extra.active ? "bg-gray-950 text-gray-100 border-t-gray-100 font-medium" : "border-t-transparent text-gray-400 hover:text-gray-200 hover:bg-gray-800/60"
+          }`}
+          title="Findings that aren’t tied to a test"
+        >
+          <span>Other findings</span>
+          {extra.count > 0 && <span className="tabular-nums text-xs font-normal text-gray-400">{extra.count}</span>}
+        </button>
+      )}
     </div>
   );
 }
@@ -9994,6 +10544,10 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
   let [phoneMoreOpen, setPhoneMoreOpen] = useState(false);
   let [phoneRequest, setPhoneRequest] = useState(null);
   let [optionsSignal, setOptionsSignal] = useState(0);
+  // Other findings: the fixed last tab in the tester tabs row; shown in place of the test details.
+  let other = useOtherFindings(e.id);
+  let [otherOpen, setOtherOpen] = useState(false);
+  let sessionModules = Array.from(new Set(r.map((x) => String(x.module || "").trim()).filter(Boolean)));
   // Desktop: path chip clicks also open the page in the preview panel (in place of the test list).
   let [previewUrl, setPreviewUrl] = useState(null);
   let previewOn = e.preview_enabled === true;
@@ -10490,6 +11044,7 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
   if (f === "__retest") H = H.filter((N) => K.has(N.id));
   if (listGrouped && !sameModuleForAll(r)) H = sortByModuleGroups(H);
   useSidebarArrowNav(H, x, g);
+  useEffect(() => setOtherOpen(false), [x]);
   // Switching to another tester's tab (with Suggested on): open the first test of their set.
   let prevViewTab = useRef(viewTab);
   useEffect(() => {
@@ -10586,7 +11141,10 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
           fixPendingIds={fixPending}
           wipByTest={te}
           selectedId={x}
-          onSelect={g}
+          onSelect={(id) => {
+            setOtherOpen(false);
+            g(id);
+          }}
           search={v}
           setSearch={k}
           searchOpen={C}
@@ -10642,7 +11200,9 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
               <PanelLeftOpen className="w-4 h-4" />
             </button>
           )}
-          {P ? (
+          {otherOpen ? (
+            <OtherFindingsView other={other} sessionId={e.id} me={t} role="tester" modules={sessionModules} phone={isPhone} />
+          ) : P ? (
             <TesterTestDetail
               phone={isPhone}
               testCase={P}
@@ -10669,7 +11229,11 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
             <TesterTabBar
               names={tabNames}
               active={viewTab}
-              onSelect={setViewTab}
+              onSelect={(n) => {
+                setOtherOpen(false);
+                setViewTab(n);
+              }}
+              extra={{ active: otherOpen, count: other.rows.length, onClick: () => setOtherOpen(true) }}
               me={t}
               stats={tabStats}
               lockOthers={true}
@@ -10718,7 +11282,10 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
               active={viewTab}
               me={t}
               stats={tabStats}
-              onSelect={setViewTab}
+              onSelect={(n) => {
+                setOtherOpen(false);
+                setViewTab(n);
+              }}
             />
             <PhoneMoreSheet
               open={phoneMoreOpen}
@@ -10729,6 +11296,8 @@ function TesterPortal({ session: e, myName: t, onLogout: a }) {
               overviewUrl={e.report_key ? managerUrl(e.id, e.report_key) : null}
               onOpen={setPhoneRequest}
               onOptions={() => setOptionsSignal((x) => x + 1)}
+              onOther={() => setOtherOpen(true)}
+              otherCount={other.rows.length}
             />
           </Fragment>
         )}
@@ -12533,6 +13102,10 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
   let [phoneMoreOpen, setPhoneMoreOpen] = useState(false);
   let [phoneRequest, setPhoneRequest] = useState(null);
   let [optionsSignal, setOptionsSignal] = useState(0);
+  // Other findings: the fixed last tab in the tester tabs row; shown in place of the test details.
+  let other = useOtherFindings(e.id);
+  let [otherOpen, setOtherOpen] = useState(false);
+  let sessionModules = Array.from(new Set(r.map((x) => String(x.module || "").trim()).filter(Boolean)));
   // Desktop: path chip clicks also open the page in the preview panel (in place of the test list).
   let [previewUrl, setPreviewUrl] = useState(null);
   let previewOn = e.preview_enabled === true;
@@ -12909,6 +13482,7 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
   let be = inFocus.filter(($) => isIssueStatus(s[$.id]?.status)).length;
   if (listGrouped && !sameModuleForAll(r)) ie = sortByModuleGroups(ie);
   useSidebarArrowNav(ie, x, g);
+  useEffect(() => setOtherOpen(false), [x]);
   if (d) {
     return <Notice>Loading session…</Notice>;
   }
@@ -12976,7 +13550,10 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
           failedCount={be}
           visibleCases={ie}
           selectedId={x}
-          onSelect={g}
+          onSelect={(id) => {
+            setOtherOpen(false);
+            g(id);
+          }}
           search={v}
           setSearch={k}
           searchOpen={C}
@@ -13032,7 +13609,9 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
               <PanelLeftOpen className="w-4 h-4" />
             </button>
           )}
-          {ue ? (
+          {otherOpen ? (
+            <OtherFindingsView other={other} sessionId={e.id} me={t} role="dev" modules={sessionModules} phone={isPhone} />
+          ) : ue ? (
             <DevTestDetail
               phone={isPhone}
               testCase={ue}
@@ -13059,7 +13638,11 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
             <TesterTabBar
               names={tabNames}
               active={devTab}
-              onSelect={setDevTab}
+              onSelect={(n) => {
+                setOtherOpen(false);
+                setDevTab(n);
+              }}
+              extra={{ active: otherOpen, count: other.rows.length, onClick: () => setOtherOpen(true) }}
               stats={tabStats}
             />
           </div>
@@ -13106,7 +13689,10 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
               active={devTab}
               me={null}
               stats={tabStats}
-              onSelect={setDevTab}
+              onSelect={(n) => {
+                setOtherOpen(false);
+                setDevTab(n);
+              }}
             />
             <PhoneMoreSheet
               open={phoneMoreOpen}
@@ -13117,6 +13703,8 @@ function DevPortal({ session: e, myName: t, onLogout: a }) {
               overviewUrl={e.report_key ? managerUrl(e.id, e.report_key) : null}
               onOpen={setPhoneRequest}
               onOptions={() => setOptionsSignal((x) => x + 1)}
+              onOther={() => setOtherOpen(true)}
+              otherCount={other.rows.length}
             />
           </Fragment>
         )}
@@ -13261,7 +13849,52 @@ var collectIssueReport = (e, t, a, all = false) =>
           : null,
       };
     });
-var buildIssuesHtml = (e, t, a) => {
+// Export: other findings (not tied to a test), appended after the tests.
+var otherStatusLabel = (st) => (OTHER_STATUS.find(([k]) => k === (st || "")) || OTHER_STATUS[0])[1];
+var otherRetestLabel = (v) => (OTHER_RETEST.find(([k]) => k === (v || "")) || OTHER_RETEST[0])[1];
+var otherFindingsHtml = (others) => {
+  if (!others || !others.length) return "";
+  let esc = (c) => exportEsc(c).replace(/\n/g, "<br>");
+  let rows = others
+    .map((o, n) => {
+      let meta = [o.tester_name, o.created_at && new Date(o.created_at).toLocaleDateString(), o.module, o.location].filter(Boolean).map(exportEsc).join(" · ");
+      let shots = (o.screenshots || [])
+        .map((z, i) => `<figure><img src="${exportEsc(z.url)}" alt=""><figcaption>Fig. ${i + 1}</figcaption></figure>`)
+        .join("");
+      let links = (o.recordings || []).length ? `<ul class="links">${o.recordings.map((r) => `<li><a href="${exportEsc(r.url)}">${exportEsc(r.url)}</a></li>`).join("")}</ul>` : "";
+      let dev = o.dev_reply || o.dev_status ? `<div class="note"><b>${exportEsc(o.dev_by || "Developer")}${o.dev_status ? ` · ${exportEsc(otherStatusLabel(o.dev_status))}` : ""}</b>${o.dev_reply ? `<br>${esc(o.dev_reply)}` : ""}</div>` : "";
+      let rt = o.retest ? `<div class="sub">Re-tested: ${exportEsc(otherRetestLabel(o.retest))}</div>` : "";
+      return `<div class="tc"><h3>#${n + 1} · ${exportEsc(o.type || "Finding")}</h3><div class="sub">${meta}</div><div class="box">${esc(o.details || "—")}</div>${shots}${links}${dev}${rt}</div>`;
+    })
+    .join("\n");
+  return `<h2 class="pb">Other findings · ${others.length}</h2>\n${rows}`;
+};
+var otherFindingsDocx = (others) => {
+  if (!others || !others.length) return [];
+  let out = [new Paragraph({ pageBreakBefore: true, spacing: { after: 120 }, children: [new TextRun({ text: `Other findings · ${others.length}`, bold: true, size: 30 })] })];
+  others.forEach((o, n) => {
+    let meta = [o.tester_name, o.created_at && new Date(o.created_at).toLocaleDateString(), o.module, o.location].filter(Boolean).join(" · ");
+    out.push(new Paragraph({ spacing: { before: 240, after: 40 }, children: [new TextRun({ text: `#${n + 1} · ${o.type || "Finding"}`, bold: true, size: 24 })] }));
+    if (meta) out.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: meta, size: 18, color: "666666" })] }));
+    out.push(new Paragraph({ spacing: { after: 80 }, children: String(o.details || "—").split("\n").map((h, b) => new TextRun({ text: h, break: b > 0 ? 1 : 0 })) }));
+    [...(o.screenshots || []).map((z, i) => [`Fig. ${i + 1}`, z.url]), ...(o.recordings || []).map((r, i) => [`Link ${i + 1}`, r.url])].forEach(([label, url]) =>
+      out.push(new Paragraph({ children: [new ExternalHyperlink({ link: url, children: [new TextRun({ text: label, style: "Hyperlink", color: "0369A1", underline: {} })] })] })),
+    );
+    if (o.dev_reply || o.dev_status)
+      out.push(
+        new Paragraph({
+          spacing: { before: 60 },
+          children: [
+            new TextRun({ text: `${o.dev_by || "Developer"}${o.dev_status ? ` · ${otherStatusLabel(o.dev_status)}` : ""}`, bold: true }),
+            ...(o.dev_reply ? String(o.dev_reply).split("\n").map((h) => new TextRun({ text: h, break: 1 })) : []),
+          ],
+        }),
+      );
+    if (o.retest) out.push(new Paragraph({ children: [new TextRun({ text: `Re-tested: ${otherRetestLabel(o.retest)}`, size: 18, color: "666666" })] }));
+  });
+  return out;
+};
+var buildIssuesHtml = (e, t, a, others = []) => {
   let r = (c) => exportEsc(c).replace(/\n/g, "<br>");
   let o = (c) => {
     let p = getTesterStatus(c);
@@ -13337,9 +13970,10 @@ figure{margin:8px 0 12px;break-inside:avoid}figure img{max-width:100%;max-height
 <div class="sub">Exported ${exportEsc(new Date().toLocaleString())} · ${e.length} test${e.length === 1 ? "" : "s"}${u.length ? ` · ${u.map((c) => `${c.n} ${exportEsc(getTesterStatus(c.value).label.toLowerCase())}`).join(" · ")}` : ""}</div>
 <table><thead><tr><th>ID</th><th>Test</th><th>Result</th><th>Severity</th></tr></thead><tbody>${d}</tbody></table>
 ${i}
+${otherFindingsHtml(others)}
 </body></html>`;
 };
-var buildIssuesDocx = async (e, t, a) => {
+var buildIssuesDocx = async (e, t, a, others = []) => {
   let r = (c, p = {}) =>
     String(c ?? "")
       .split("\n")
@@ -13475,6 +14109,7 @@ var buildIssuesDocx = async (e, t, a) => {
       });
     }
   });
+  l.push(...otherFindingsDocx(others));
   let i = new Document({
     styles: { default: { document: { run: { font: "Arial", size: 21 } } } },
     sections: [{ properties: { page: { margin: { top: 900, bottom: 900, left: 1000, right: 1000 } } }, children: l }],
@@ -13500,6 +14135,19 @@ function ExportIssuesModal({ sessionName: e, testCases: t, findings: a, visibleC
   let S = i === "mine" ? myMarked : i === "list" ? r : t;
   let I = (C) => S.filter((m) => a[m.id]?.status === C).length;
   let x = collectIssueReport(S, a, s, exportAll);
+  // Other findings (not tied to a test): optional, appended after the tests.
+  let sid = t[0]?.session_id;
+  let [others, setOthers] = useState(null);
+  let [withOthers, setWithOthers] = useState(true);
+  useEffect(() => {
+    if (!sid) return;
+    supabase
+      .from("other_findings")
+      .select("*")
+      .eq("session_id", sid)
+      .order("created_at", { ascending: true })
+      .then(({ data, error }) => setOthers(error ? [] : data || []));
+  }, [sid]);
   let g = x.reduce((C, m) => C + (m.f.screenshots || []).length, 0);
   let v = async () => {
     if (!x.length || p) return;
@@ -13521,7 +14169,7 @@ function ExportIssuesModal({ sessionName: e, testCases: t, findings: a, visibleC
       }
       if (d === "pdf") {
         h("Opening print view…");
-        let T = buildIssuesHtml(x, e, m);
+        let T = buildIssuesHtml(x, e, m, withOthers ? others || [] : []);
         if (C) {
           C.document.open();
           C.document.write(T);
@@ -13538,7 +14186,7 @@ function ExportIssuesModal({ sessionName: e, testCases: t, findings: a, visibleC
         }
       } else {
         h("Building the document…");
-        let T = await buildIssuesDocx(x, e, m);
+        let T = await buildIssuesDocx(x, e, m, withOthers ? others || [] : []);
         downloadBlob(T, `${exportFileBase(e)}.docx`);
       }
       h(null);
@@ -13609,6 +14257,16 @@ function ExportIssuesModal({ sessionName: e, testCases: t, findings: a, visibleC
                 </span>
                 <span className="text-xs text-gray-500">{S.length}</span>
               </label>
+              {others && others.length > 0 && (
+                <label className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-gray-800/50">
+                  <input type="checkbox" checked={withOthers} onChange={() => setWithOthers(!withOthers)} className="accent-emerald-500 w-4 h-4" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-gray-100">Other findings</span>
+                    <span className="block text-[11px] text-gray-500 leading-snug">Not tied to a test, added after the tests</span>
+                  </span>
+                  <span className="text-xs text-gray-500">{others.length}</span>
+                </label>
+              )}
             </div>
           </div>
           <div>
