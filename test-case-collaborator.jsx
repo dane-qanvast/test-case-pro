@@ -4050,7 +4050,7 @@ ${CSV_GENERATION_PROMPT}`);
           <button
             onClick={x}
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition-all ${p ? "bg-green-950/40 border-green-700 text-green-300" : "bg-gray-900 border-gray-700 text-gray-400 hover:text-indigo-300 hover:border-indigo-700 hover:bg-indigo-950/30"}`}
-            title="Copy a prompt you can paste into Claude or ChatGPT to generate a CSV that fits this app"
+            title="Copy a prompt for Claude or ChatGPT that writes a test plan spreadsheet (.xlsx) this app can import"
           >
             {p ? (
               <Fragment>
@@ -4060,7 +4060,7 @@ ${CSV_GENERATION_PROMPT}`);
             ) : (
               <Fragment>
                 <FileText className="w-3.5 h-3.5" />
-                Don't have a CSV? Copy AI prompt to generate one
+                Don't have a sheet? Copy an AI prompt to write one
               </Fragment>
             )}
           </button>
@@ -8695,7 +8695,7 @@ function CreateSessionWizard({ onCancel: e, onCreated: t }) {
               type="button"
               onClick={F}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-medium border transition-colors ${M ? "bg-emerald-950/50 border-emerald-700 text-emerald-200" : "bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-emerald-200 hover:border-emerald-700"}`}
-              title="Copy a prompt you can paste into ChatGPT/Claude to generate a CSV in this format"
+              title="Copy a prompt for Claude or ChatGPT that writes a test plan spreadsheet (.xlsx) this app can import"
             >
               {M ? (
                 <Fragment>
@@ -8703,7 +8703,7 @@ function CreateSessionWizard({ onCancel: e, onCreated: t }) {
                 </Fragment>
               ) : (
                 <Fragment>
-                  <Copy className="w-3 h-3" /> Don't have a CSV? Copy AI prompt
+                  <Copy className="w-3 h-3" /> Don't have a sheet? Copy AI prompt
                 </Fragment>
               )}
             </button>
@@ -9825,21 +9825,27 @@ var severityRank = (e) => {
   let t = getSeverity(e);
   return t ? SEVERITIES.indexOf(t) : 99;
 };
-var PRO_CSV_PROMPT = `You are writing a User Acceptance Testing (UAT) test plan as CSV, to be uploaded into a UAT collaboration app. Testers record their results, notes and screenshots in the app, so the CSV holds only the tests.
+var PRO_CSV_PROMPT = `You are writing a User Acceptance Testing (UAT) test plan as a spreadsheet, to be uploaded into a UAT collaboration app. Testers record their results, notes and screenshots in the app, so the spreadsheet holds only the tests and a short guide.
 
 Fill in the project details first:
 - What's being tested: [product, release or feature scope]
 - Modules to cover: [e.g. "Leads, Quotes, Projects"]
 - Testers: [names, e.g. "Alice, Bob, Carol"] or [a number of tester slots, e.g. "4 testers"]
-- How to split the work: [A] one CSV with a Tester column, or [B] one CSV per tester
+- How to split the work: [A] one Tests tab with a Tester column, or [B] one tab per tester
 - Target size: [e.g. "around 50 tests" or "80 to 110 tests per tester"]
 - Test site address (optional): [e.g. https://staging.example.com]
 
-Layout A: one CSV, with the Tester column saying who runs each test.
-Layout B: one CSV per tester, named "Tester 1.csv", "Tester 2.csv" and so on, each holding only that tester's tests. Leave out the Tester column. The app assigns each file to its tester and adds "T1", "T2"… to the IDs, so IDs may restart in every file.
+OUTPUT: create an Excel file (.xlsx) for me to download. If you can't create files, say so in one line, then output the same content as CSV instead (see the CSV fallback at the end).
 
-Columns, with this exact header text. Only ID, Title and Steps are required; include the others when you have something to put in them, and leave a cell empty when nothing applies.
-- ID: short and unique (within the file), e.g. LD-01, LD-02, QT-01.
+TABS
+1. "Read me": a short guide for testers, written in plain language. Column A only for the title, headings and paragraphs (one per row; the first row is the title). For a term and its explanation, put the term in column A and the explanation in column B. Cover: what's being tested, the test site address, which accounts or roles to sign in with, any test data testers should create first, and anything to avoid (e.g. settings shared by everyone).
+2. Tests:
+   - Layout A: one tab named "Tests", with the Tester column saying who runs each test.
+   - Layout B: one tab per tester, named exactly "Tester 1", "Tester 2" and so on, each holding only that tester's tests. Leave out the Tester column. The app assigns each tab to its tester and adds "T1", "T2"… to the IDs, so IDs may restart in every tab.
+   Don't add other tabs (no summary, results or "other feedback" tabs): the app tracks those itself.
+
+COLUMNS (row 1 of each test tab, with this exact header text). Only ID, Title and Steps are required; include the others when you have something to put in them, and leave a cell empty when nothing applies.
+- ID: short and unique within the tab, e.g. LD-01, LD-02, QT-01.
 - Module: top-level area, one of the modules above.
 - Feature: sub-area within the module, e.g. "Create lead", "Status changes".
 - Title: what the tester tries, in a few words. Mention the page's path when a test starts on a specific page, e.g. "Create a lead from /leads/new". Paths starting with "/" become clickable links in the app.
@@ -9851,27 +9857,25 @@ Columns, with this exact header text. Only ID, Title and Steps are required; inc
 - Pre-conditions: what must already be true before starting.
 - Test Data: values to use, one "Key: value" per line, e.g. "Client: Tan Residence" then "Budget: 30000".
 - Files to use: sample files the test needs, one per line (upload them as the session's sample files).
-- Steps: numbered, one step per line: "1. Open /leads." "2. Click New lead." "3. Fill in the name and save."
-- Expected Result: what the tester should see when it works. When there are several separate things to check, write each on its own line starting with "[ ] " so testers can tick them off one by one.
+- Steps: numbered, one step per line in the same cell: "1. Open /leads." "2. Click New lead." "3. Fill in the name and save."
+- Expected Result: what the tester should see when it works. When there are several separate things to check, put each on its own line starting with "[ ] " so testers can tick them off one by one.
 - Downstream Check: a follow-on effect to verify elsewhere, e.g. "The lead appears on the dashboard".
 - Edge Case: an unusual case to try during this test.
 - Known issue: a problem that's already known, so testers don't report it again.
 
-Rules:
-- One header row, then one row per test.
-- Put quotes around any cell that contains a comma, a line break or a double quote. Use real line breaks inside quoted cells, not the characters \\n.
-- One row checks one thing. Order tests as a tester would run them: setup first, then the happy path, then errors and edge cases.
+RULES
+- One row per test, directly under the header row (no blank rows or title rows above it). One row checks one thing.
+- Use real line breaks inside cells for steps and checklists. Turn on text wrapping and give the columns readable widths.
+- Order tests as a tester would run them: setup first, then the happy path, then errors and edge cases.
 - Use the product's real page paths, buttons and labels.
-- Don't add result columns (Pass/Fail, notes, severity) or a sheet for "other" feedback: testers record those in the app.
-- Output only the CSV (for Layout B, each file under a line giving its file name), with no code fences or commentary.
 
-Example (Layout A):
-ID,Module,Feature,Title,"Tester [1 - Alice, 2 - Bob]",Priority,Log in as,Pre-conditions,Test Data,Steps,Expected Result
-LD-01,Leads,Create lead,Create a lead from /leads/new,1,P0,Owner,At least one designer exists,"Name: Tan Residence
-Phone: 8123 4567","1. Open /leads/new.
-2. Fill in the name and phone.
-3. Save.","[ ] The lead opens with status New
-[ ] It appears at the top of /leads"`;
+EXAMPLE ROW (Layout A, Tests tab)
+ID: LD-01 | Module: Leads | Feature: Create lead | Title: Create a lead from /leads/new | Tester [1 - Alice, 2 - Bob]: 1 | Priority: P0 | Log in as: Owner | Pre-conditions: At least one designer exists | Test Data: "Name: Tan Residence" / "Phone: 8123 4567" (two lines) | Steps: "1. Open /leads/new." / "2. Fill in the name and phone." / "3. Save." (three lines) | Expected Result: "[ ] The lead opens with status New" / "[ ] It appears at the top of /leads" (two lines)
+
+CSV FALLBACK (only if you can't create an .xlsx)
+- Write one CSV per tab, each under a line giving its file name: "Tests.csv" (Layout A) or "Tester 1.csv", "Tester 2.csv"… (Layout B). Give the Read me as plain text instead; I'll paste it into the app.
+- Same columns and rules. Put quotes around any cell that contains a comma, a line break or a double quote, and use real line breaks inside quoted cells, not the characters \\n.
+- Output only the file names and the CSV, with no code fences or commentary.`;
 var REGRESSION_STATUSES = ["Fail", "Blocked", "Needs Review"];
 var priorityBadgeClass = (e) => {
   switch (e) {
