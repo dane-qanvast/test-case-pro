@@ -491,7 +491,83 @@ var renumberFigRefs = (e, t) =>
         if (o === t) return "[image removed]";
         return o > t ? `[Fig. ${o - 1}]` : a;
       });
+// Note shorthand, like Slack: **bold**, _italic_, ~~strikethrough~~. Splits text into { text, b, i, s } pieces
+// (they can nest). Underscores inside words (snake_case, /new_lead) are left alone.
+var FMT_RULES = [
+  { k: "b", re: /\*\*(?=\S)([\s\S]*?\S)\*\*/ },
+  { k: "s", re: /~~(?=\S)([\s\S]*?\S)~~/ },
+  { k: "i", re: /(^|[^\w])_(?=\S)([^_\n]*?\S)_(?!\w)/ },
+];
+var hasFmt = (t) => typeof t === "string" && /\*\*|~~|_/.test(t);
+var fmtSegments = (text, flags = {}) => {
+  let t = String(text ?? "");
+  let out = [];
+  while (t) {
+    let best = null;
+    for (let r of FMT_RULES) {
+      let m = r.re.exec(t);
+      if (!m) continue;
+      let start = m.index + (r.k === "i" ? m[1].length : 0);
+      if (!best || start < best.start) best = { r, m, start };
+    }
+    if (!best) {
+      out.push({ text: t, ...flags });
+      break;
+    }
+    let { r, m, start } = best;
+    if (start > 0) out.push({ text: t.slice(0, start), ...flags });
+    out.push(...fmtSegments(r.k === "i" ? m[2] : m[1], { ...flags, [r.k]: true }));
+    t = t.slice(m.index + m[0].length);
+  }
+  return out;
+};
+// Exports: the same shorthand as HTML (PDF) and as Word text runs.
+var exportFmt = (raw) =>
+  fmtSegments(raw)
+    .map((g) => {
+      let h = exportEsc(g.text).replace(/\n/g, "<br>");
+      if (g.s) h = `<s>${h}</s>`;
+      if (g.i) h = `<i>${h}</i>`;
+      if (g.b) h = `<b>${h}</b>`;
+      return h;
+    })
+    .join("");
+var docxRuns = (text, p = {}) => {
+  let runs = [];
+  let first = true;
+  fmtSegments(text).forEach((g) =>
+    g.text.split("\n").forEach((h, b) => {
+      runs.push(
+        new TextRun({
+          text: h,
+          break: b > 0 ? 1 : 0,
+          ...p,
+          ...(g.b ? { bold: true } : {}),
+          ...(g.i ? { italics: true } : {}),
+          ...(g.s ? { strike: true } : {}),
+        }),
+      );
+      first = false;
+    }),
+  );
+  return runs;
+};
 var normalizePath = (e) => {
+  if (e == null) {
+    return e;
+  }
+  if (hasFmt(e)) {
+    return fmtSegments(e).map((g, k) => {
+      let el = normalizePathPlain(g.text);
+      if (g.s) el = <s className="opacity-75">{el}</s>;
+      if (g.i) el = <em>{el}</em>;
+      if (g.b) el = <strong className="font-semibold">{el}</strong>;
+      return <Fragment key={`fmt${k}`}>{el}</Fragment>;
+    });
+  }
+  return normalizePathPlain(e);
+};
+var normalizePathPlain = (e) => {
   if (e == null) {
     return e;
   }
@@ -13858,7 +13934,7 @@ var otherStatusLabel = (st) => (OTHER_STATUS.find(([k]) => k === (st || "")) || 
 var otherRetestLabel = (v) => (OTHER_RETEST.find(([k]) => k === (v || "")) || OTHER_RETEST[0])[1];
 var otherFindingsHtml = (others) => {
   if (!others || !others.length) return "";
-  let esc = (c) => exportEsc(c).replace(/\n/g, "<br>");
+  let esc = (c) => exportFmt(c);
   let rows = others
     .map((o, n) => {
       let meta = [o.tester_name, o.created_at && new Date(o.created_at).toLocaleDateString(), o.module, o.location].filter(Boolean).map(exportEsc).join(" · ");
@@ -13880,7 +13956,7 @@ var otherFindingsDocx = (others) => {
     let meta = [o.tester_name, o.created_at && new Date(o.created_at).toLocaleDateString(), o.module, o.location].filter(Boolean).join(" · ");
     out.push(new Paragraph({ spacing: { before: 240, after: 40 }, children: [new TextRun({ text: `#${n + 1} · ${o.type || "Finding"}`, bold: true, size: 24 })] }));
     if (meta) out.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: meta, size: 18, color: "666666" })] }));
-    out.push(new Paragraph({ spacing: { after: 80 }, children: String(o.details || "—").split("\n").map((h, b) => new TextRun({ text: h, break: b > 0 ? 1 : 0 })) }));
+    out.push(new Paragraph({ spacing: { after: 80 }, children: docxRuns(String(o.details || "—")) }));
     [...(o.screenshots || []).map((z, i) => [`Fig. ${i + 1}`, z.url]), ...(o.recordings || []).map((r, i) => [`Link ${i + 1}`, r.url])].forEach(([label, url]) =>
       out.push(new Paragraph({ children: [new ExternalHyperlink({ link: url, children: [new TextRun({ text: label, style: "Hyperlink", color: "0369A1", underline: {} })] })] })),
     );
@@ -13890,7 +13966,7 @@ var otherFindingsDocx = (others) => {
           spacing: { before: 60 },
           children: [
             new TextRun({ text: `${o.dev_by || "Developer"}${o.dev_status ? ` · ${otherStatusLabel(o.dev_status)}` : ""}`, bold: true }),
-            ...(o.dev_reply ? String(o.dev_reply).split("\n").map((h) => new TextRun({ text: h, break: 1 })) : []),
+            ...(o.dev_reply ? [new TextRun({ text: "", break: 1 }), ...docxRuns(String(o.dev_reply))] : []),
           ],
         }),
       );
@@ -13899,7 +13975,7 @@ var otherFindingsDocx = (others) => {
   return out;
 };
 var buildIssuesHtml = (e, t, a, others = []) => {
-  let r = (c) => exportEsc(c).replace(/\n/g, "<br>");
+  let r = (c) => exportFmt(c);
   let o = (c) => {
     let p = getTesterStatus(c);
     return `<span class="pill" style="border-color:${(EXPORT_ISSUE_STATUSES.find((h) => h.value === c) || {}).color || "#999"};color:${(EXPORT_ISSUE_STATUSES.find((h) => h.value === c) || {}).color || "#555"}">${exportEsc(p.label)}</span>`;
@@ -13978,10 +14054,7 @@ ${otherFindingsHtml(others)}
 </body></html>`;
 };
 var buildIssuesDocx = async (e, t, a, others = []) => {
-  let r = (c, p = {}) =>
-    String(c ?? "")
-      .split("\n")
-      .map((h, b) => new TextRun({ text: h, break: b > 0 ? 1 : 0, ...p }));
+  let r = (c, p = {}) => docxRuns(String(c ?? ""), p);
   let o = (c) => new Paragraph({ spacing: { before: 220, after: 60 }, children: [new TextRun({ text: c.toUpperCase(), bold: true, size: 16, color: "666666" })] });
   let s = (c, p) => {
     let h = c.mark ? p[c.mark] : null;

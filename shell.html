@@ -310,12 +310,49 @@
       .slide-panel.slide-panel-leaving { animation-name: panel-out-up; }
     }
     @media (prefers-reduced-motion: reduce) { .slide-panel, .slide-panel.slide-panel-leaving { animation: none; } }
+    /* Every dropdown: the app's own chevron, with room around it, instead of the browser's cramped arrow. */
+    select:not([multiple]) {
+      -webkit-appearance: none; appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M3 4.5l3 3 3-3' stroke='%23A0A7B2' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+      background-repeat: no-repeat; background-position: right 10px center;
+      padding-right: 32px !important;
+      cursor: pointer;
+    }
   </style>
   <!-- App styles, generated at build time by Tailwind (see tailwind.config.cjs). -->
   <style id="tw">/*__TAILWIND_CSS__*/</style>
 </head>
 <body>
   <div id="root"><div class="boot-splash"><div class="boot-spinner"></div></div></div>
+  <script>
+    // Note shorthand shortcuts in any text box: Cmd/Ctrl+B **bold**, Cmd/Ctrl+I _italic_, Cmd/Ctrl+Shift+X ~~strikethrough~~.
+    // Wraps the selection (or puts the cursor between the markers); pressing again on wrapped text removes them.
+    (function () {
+      var setVal = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      document.addEventListener('keydown', function (e) {
+        var el = e.target;
+        if (!el || el.tagName !== 'TEXTAREA' || el.readOnly || el.disabled || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+        var k = e.key.toLowerCase();
+        var m = k === 'b' && !e.shiftKey ? '**' : k === 'i' && !e.shiftKey ? '_' : k === 'x' && e.shiftKey ? '~~' : null;
+        if (!m) return;
+        e.preventDefault();
+        var v = el.value, s = el.selectionStart, en = el.selectionEnd, n = m.length, next, ns, ne;
+        var sel = v.slice(s, en);
+        if (v.slice(s - n, s) === m && v.slice(en, en + n) === m) {
+          next = v.slice(0, s - n) + sel + v.slice(en + n); ns = s - n; ne = en - n;
+        } else if (sel.length > 2 * n && sel.slice(0, n) === m && sel.slice(-n) === m) {
+          next = v.slice(0, s) + sel.slice(n, -n) + v.slice(en); ns = s; ne = en - 2 * n;
+        } else {
+          var lead = sel.match(/^\s*/)[0], trail = sel.match(/\s*$/)[0], core = sel.trim();
+          next = v.slice(0, s) + lead + m + core + m + trail + v.slice(en);
+          ns = s + lead.length + n; ne = ns + core.length;
+        }
+        setVal.call(el, next);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.setSelectionRange(ns, ne);
+      }, true);
+    })();
+  </script>
   <script>
     // Text boxes grow with what's typed in them (down to their normal size), so long notes are easy to read and edit.
     // Capped at 60% of the screen height; beyond that the box scrolls.

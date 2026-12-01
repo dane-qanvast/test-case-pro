@@ -230,13 +230,20 @@ export default async function handler(req, res) {
     res.status(200).setHeader("Content-Type", "text/markdown; charset=utf-8");
     return res.send(out);
   }
-  const li = (x) => (typeof x === "object" && x ? `<a href="${esc(x.url)}">${esc(x.label)}</a>` : esc(x).replace(/\n/g, "<br>"));
+  // Note shorthand in the HTML view: **bold**, _italic_, ~~strikethrough~~ (the Markdown view keeps it as is).
+  const fmt = (s) =>
+    esc(s)
+      .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, "<strong>$1</strong>")
+      .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<s>$1</s>")
+      .replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?!\w)/g, "$1<em>$2</em>")
+      .replace(/\n/g, "<br>");
+  const li = (x) => (typeof x === "object" && x ? `<a href="${esc(x.url)}">${esc(x.label)}</a>` : fmt(x));
   const body = blocks
     .map((b) => {
       if (b.t === "h") return `<h${b.lvl}>${esc(b.text)}</h${b.lvl}>`;
       if (b.t === "p") return `<p class="meta">${esc(b.text)}</p>`;
       if (b.t === "label") return `<p class="label">${esc(b.text)}</p>`;
-      if (b.t === "kv") return `<p><strong>${esc(b.k)}:</strong> ${esc(b.v).replace(/\n/g, "<br>")}</p>`;
+      if (b.t === "kv") return `<p><strong>${esc(b.k)}:</strong> ${fmt(b.v)}</p>`;
       if (b.t === "ul") return `<ul>${b.items.map((i) => `<li>${li(i)}</li>`).join("")}</ul>`;
       if (b.t === "ol") return `<ol>${b.items.map((i) => `<li>${li(i)}</li>`).join("")}</ol>`;
       return "";
